@@ -2984,15 +2984,17 @@ header p {
   stroke: #1a1a2e;
   stroke-width: 2;
   cursor: pointer;
-  transition: opacity 0.15s ease;
 }
 
-.wheel-sector:not(.is-member):not(.is-selected) {
-  opacity: 0.6;
+/* Never dim sectors: over the dark background a dimmed yellow reads as olive, so the wheel would lie about colour */
+.wheel-sector.is-member {
+  stroke: #e8d5a3;
+  stroke-width: 2.5;
 }
 
 .wheel-sector:hover {
-  opacity: 1;
+  stroke: #ffc107;
+  stroke-width: 3;
 }
 
 .wheel-sector.is-selected {
