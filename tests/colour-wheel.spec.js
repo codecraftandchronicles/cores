@@ -130,6 +130,18 @@ test.describe('Colour wheel maths (RYB)', () => {
     expect(result.forbidden).toEqual([]);
     expect(result.kinds).toEqual(['metal', 'wash', 'fluor', 'fluor']);
   });
+
+  test('a duller paint does not beat a vivid one of similar hue', async ({ page }) => {
+    const codes = await page.evaluate(() => {
+      const M = ColourWheelMath;
+      const paints = DataService.getColours();
+      const yellowOf = hex => M.harmony(hex, 'triadic')[1];
+      return [yellowOf('#E34234'), yellowOf(M.sectorHex(0))]
+        .map(target => M.rankMatches(target, paints, { ownedOnly: false })[0].paint.Code);
+    });
+    // AK Light Yellow (AK17014), not AK Beige (AK11030), for the yellow of a red triad
+    expect(codes).toEqual(['AK17014', 'AK17014']);
+  });
 });
 
 test.describe('Colour wheel UI', () => {

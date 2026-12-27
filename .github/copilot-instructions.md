@@ -149,6 +149,7 @@ Tool `ID` must match the strings used in `projects.json` `Materials.Tools` array
 - **RYB only.** Harmonies are computed on the painter's wheel via the `artist-hue-v1` piecewise mapping in `colour-wheel-math.js`. Do not add RGB/screen complements.
 - Culori's `differenceCiede2000()` must be used with `lab65` colours (validated against Sharma 2005).
 - Only solid chromatic paints are match candidates. `classifyPaint()` excludes metallics, washes and fluorescents, and neutrals (OKLCH chroma < 0.02) have no hue complement.
+- Matching always searches the whole catalogue. A close owned paint wins; otherwise the closest catalogue paint is shown, then the RYB reference HEX. Hue matches are ranked by OKLCH hue difference plus `CHROMA_SHORTFALL_WEIGHT` × how much duller the paint is than the target (a paint can be dulled, not brightened).
 - `underpainting.json` references paints by `Code` and must only use `https` source URLs.
 - Keep the maths pure in `ColourWheelMath` so it stays testable with `page.evaluate()`. Use `escapeHtml()` for all dynamic text in `colour-wheel.js`.
 

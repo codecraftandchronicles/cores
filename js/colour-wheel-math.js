@@ -18,6 +18,9 @@ const ColourWheelMath = (function () {
   const SIMILAR_VALUE_DELTA = 0.08;
   const CLOSE_MATCH_MAX_HUE_DIFF = 30;
   const CLOSE_MATCH_MAX_DELTA_E = 10;
+  // Hue mode: degrees of penalty per OKLCH chroma unit a paint is duller than the target.
+  // A paint can be dulled but not made brighter, and near-neutral paints have unreliable hue angles.
+  const CHROMA_SHORTFALL_WEIGHT = 100;
 
   // artist-hue-v1: [HSL hue, RYB hue]
   const HUE_ANCHORS = Object.freeze([[0, 0], [30, 60], [60, 120], [120, 180], [240, 240], [270, 300], [360, 360]]);
@@ -249,6 +252,7 @@ const ColourWheelMath = (function () {
   /**
    * Ranks catalogue paints against a target colour. Metals, fluorescents and washes are never candidates.
    * - by 'hue' (hue harmonies): only chromatic paints; close = OKLCH hue within CLOSE_MATCH_MAX_HUE_DIFF.
+   *   Ranked by hue difference plus CHROMA_SHORTFALL_WEIGHT × how much duller the paint is than the target.
    * - by 'deltaE' (value scales): close = ΔE2000 ≤ CLOSE_MATCH_MAX_DELTA_E (and hue close for chromatic
    *   targets); neutral targets also accept neutral paints.
    * @param {string} targetHex
@@ -280,6 +284,7 @@ const ColourWheelMath = (function () {
         paint,
         hex,
         hueDiff: diff,
+        score: diff === null ? Infinity : diff + CHROMA_SHORTFALL_WEIGHT * Math.max(0, t.c - p.c),
         deltaE,
         deltaL,
         value: Math.abs(deltaL) < SIMILAR_VALUE_DELTA ? 'similar' : deltaL > 0 ? 'lighter' : 'darker',
@@ -287,10 +292,9 @@ const ColourWheelMath = (function () {
       });
     }
 
-    const hueKey = m => (m.hueDiff === null ? Infinity : m.hueDiff);
     ranked.sort(by === 'deltaE'
       ? (a, b) => a.deltaE - b.deltaE
-      : (a, b) => (hueKey(a) - hueKey(b)) || (a.deltaE - b.deltaE));
+      : (a, b) => (a.score - b.score) || (a.deltaE - b.deltaE));
     return limit > 0 ? ranked.slice(0, limit) : ranked;
   }
 
@@ -357,6 +361,7 @@ const ColourWheelMath = (function () {
     SIMILAR_VALUE_DELTA,
     CLOSE_MATCH_MAX_HUE_DIFF,
     CLOSE_MATCH_MAX_DELTA_E,
+    CHROMA_SHORTFALL_WEIGHT,
     HUE_ANCHORS,
     HARMONIES,
     SECTORS,
