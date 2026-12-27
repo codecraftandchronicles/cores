@@ -41,7 +41,8 @@ const ColourWheel = (function () {
       tip: 'Add a tiny complementary accent (\u201Cmood and accent\u201D, James Gurney) to avoid monotony.'
     }),
     triadic: Object.freeze({
-      what: 'Three hues evenly spaced around the wheel (120\u00B0 apart).',
+      what: 'Three hues evenly spaced around the wheel (120\u00B0 apart). It is a harmony, not a mixing recipe: ' +
+        'to mix this colour from red, yellow and blue, see \u201CMix it from the primaries\u201D.',
       effect: 'Lively and varied.',
       use: 'Heraldry, stylised or cartoon figures.',
       tip: 'One colour must dominate (about 60%); mute the other two.'
@@ -73,6 +74,12 @@ const ColourWheel = (function () {
     documented: 'Documented recipe',
     'partly-documented': 'Documented + test it',
     test: 'Test it'
+  });
+
+  const MIX_ROLES = Object.freeze({
+    complement: 'Complement side: it dulls and darkens. Goes first, thin, in the shadows (complementary underpainting).',
+    hue: 'Builds the hue.',
+    neutral: 'Equal share: the three primaries cancel out into a dark neutral.'
   });
 
   const state = {
@@ -185,6 +192,22 @@ const ColourWheel = (function () {
     };
   }
 
+  /**
+   * Best paint for a target: the whole catalogue is searched, but a close paint the user owns always wins.
+   * `alt` is the closest catalogue paint when it is a different one.
+   */
+  function bestPaint(target, by, exclude) {
+    const paints = getPaints();
+    const owned = M.rankMatches(target, paints, { ownedOnly: true, by, exclude, limit: 1 })[0];
+    const any = M.rankMatches(target, paints, { ownedOnly: false, by, exclude, limit: 1 })[0];
+    const ownedClose = owned && owned.isClose ? owned : null;
+    const anyClose = any && any.isClose ? any : null;
+    return {
+      match: ownedClose || anyClose,
+      alt: ownedClose && anyClose && anyClose.paint !== ownedClose.paint ? anyClose : null
+    };
+  }
+
   function computePlan(a) {
     const def = M.getHarmony(state.harmony) || M.HARMONIES[0];
     if (a.kind === 'metal') return { def, items: [], reason: 'metal' };
@@ -192,7 +215,6 @@ const ColourWheel = (function () {
 
     const colours = M.harmony(a.hex, def.id);
     const baseIndex = def.id === 'monochromatic' ? 2 : def.offsets.indexOf(0);
-    const paints = getPaints();
     const by = def.id === 'monochromatic' ? 'deltaE' : 'hue';
 
     const items = colours.map((target, i) => {
@@ -202,14 +224,10 @@ const ColourWheel = (function () {
         item.shown = target;
         return item;
       }
-      const owned = M.rankMatches(target, paints, { ownedOnly: true, by, exclude: state.paint, limit: 1 })[0];
-      const any = M.rankMatches(target, paints, { ownedOnly: false, by, exclude: state.paint, limit: 1 })[0];
-      const ownedClose = owned && owned.isClose ? owned : null;
-      const anyClose = any && any.isClose ? any : null;
-      // Whole catalogue is searched, but a close paint the user owns always wins.
-      item.match = ownedClose || anyClose;
-      item.alt = ownedClose && anyClose && anyClose.paint !== ownedClose.paint ? anyClose : null;
-      item.shown = item.match ? item.match.hex : target;
+      const { match, alt } = bestPaint(target, by, state.paint);
+      item.match = match;
+      item.alt = alt;
+      item.shown = match ? match.hex : target;
       return item;
     });
     return { def, items, reason: null, baseIndex };
@@ -300,6 +318,10 @@ const ColourWheel = (function () {
         <figcaption class="wheel-caption">Click a hue or use the arrow keys.
           <strong>Bold</strong> = primary, regular = secondary, <em>italic</em> = tertiary.</figcaption>
       </figure>
+      <section class="wheel-card" aria-labelledby="wheel-mix-title">
+        <h3 id="wheel-mix-title" class="wheel-card-title">Mix it from the primaries</h3>
+        <div id="wheel-mix" aria-live="polite"></div>
+      </section>
     </div>
     <div class="wheel-col">
       <fieldset class="wheel-card wheel-harmonies">
@@ -599,6 +621,51 @@ const ColourWheel = (function () {
     return underpaintingPromise;
   }
 
+  function renderMix(a) {
+    const el = $('#wheel-mix');
+    if (!el) return;
+    if (a.kind === 'metal') {
+      el.innerHTML = note('Metallic paints are not mixed from primaries.');
+      return;
+    }
+    const recipe = M.mixRecipe(a.hex);
+    const bar = recipe.order.map(p => ({ hex: p.hex, percent: p.percent, label: `${p.name} ${p.percent}%` }))
+      .concat(recipe.white ? [{ hex: '#FFFFFF', percent: recipe.white.percent, label: `White ${recipe.white.percent}%` }] : []);
+    const barLabel = `Mix proportions: ${bar.map(s => s.label).join(', ')}`;
+
+    let ratio;
+    if (!recipe.parts.length) ratio = 'Just white.';
+    else if (recipe.parts.length === 1) ratio = `Pure ${recipe.parts[0].name.toLowerCase()}${recipe.white ? ', plus white' : ''}.`;
+    else if (recipe.ratio) ratio = `About ${recipe.parts.map((p, i) => `${recipe.ratio[i]} ${p.name.toLowerCase()}`).join(' : ')}${recipe.white ? ', plus white' : ''}.`;
+    else ratio = `${recipe.parts.map(p => `${p.percent}% ${p.name.toLowerCase()}`).join(', ')}${recipe.white ? ', plus white' : ''}.`;
+
+    const steps = recipe.order.map(p => {
+      const { match } = bestPaint(p.hex, 'hue', null);
+      const paint = match
+        ? `<p class="wheel-mix-paint">${chip(match.hex)} ${esc(displayName(match.paint))} ${ownedTag(match.paint)}</p>`
+        : `<p class="wheel-mix-paint wheel-muted">No close paint &mdash; use a pure ${esc(p.name.toLowerCase())}.</p>`;
+      return `
+        <li class="wheel-mix-step" data-primary="${esc(p.id)}">
+          <p class="wheel-mix-head">${chip(p.hex)} <strong>${esc(p.name)}</strong> <span class="wheel-mix-pct">${p.percent}%</span></p>
+          <p class="wheel-mix-role">${esc(MIX_ROLES[p.role])}</p>
+          ${paint}
+        </li>`;
+    }).join('');
+
+    el.innerHTML = `
+      <p class="wheel-mix-intro">A mixing recipe, not a harmony &mdash; like the classic &ldquo;brown = red + yellow + blue&rdquo; exercise.
+        Steps are in layer order (complement first, then darkest to lightest), or premix them on the palette.</p>
+      <div class="wheel-mix-bar" role="img" aria-label="${esc(barLabel)}">
+        ${bar.map(s => `<span class="wheel-mix-seg" style="flex-basis:${s.percent}%;background:${s.hex}" title="${esc(s.label)}"></span>`).join('')}
+      </div>
+      <p class="wheel-mix-ratio">${esc(ratio)}</p>
+      ${steps ? `<ol class="wheel-mix-steps">${steps}</ol>` : ''}
+      ${recipe.white ? `<p class="wheel-mix-white">${chip('#FFFFFF')} <strong>White</strong> <span class="wheel-mix-pct">${recipe.white.percent}%</span>
+        &mdash; mix it in to lighten (for glazes, thin with water instead).</p>` : ''}
+      <p class="wheel-mix-foot">A simple starting point, not a pigment simulation: paints differ in strength, so add the
+        stronger one (blue, then red) to the lighter one a little at a time.</p>`;
+  }
+
   function update(source) {
     if (!root) return;
     const a = analyse();
@@ -615,6 +682,7 @@ const ColourWheel = (function () {
     if (picker && source !== 'picker') picker.value = a.hex.toLowerCase();
 
     renderSelected(a);
+    renderMix(a);
     renderHarmonyInfo();
     renderSwatches(plan);
     renderValue(a, plan);

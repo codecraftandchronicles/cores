@@ -3185,6 +3185,98 @@ header p {
   color: #ffe08a;
 }
 
+/* --- Mixing recipe --- */
+.wheel-mix-intro,
+.wheel-mix-foot {
+  margin: 0;
+  font-size: 0.9rem;
+  color: #b8b0a0;
+}
+
+.wheel-mix-foot {
+  margin-top: 10px;
+  font-style: italic;
+}
+
+.wheel-mix-bar {
+  display: flex;
+  height: 22px;
+  margin: 12px 0 6px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.55);
+  border-radius: 6px;
+}
+
+.wheel-mix-seg {
+  flex-grow: 0;
+  flex-shrink: 0;
+  min-width: 0;
+}
+
+.wheel-mix-seg + .wheel-mix-seg {
+  border-left: 1px solid #1a1a2e;
+}
+
+.wheel-mix-ratio {
+  margin: 0 0 10px;
+  font-weight: 700;
+  color: #e8d5a3;
+}
+
+.wheel-mix-steps {
+  margin: 0;
+  padding-left: 1.5em;
+  display: grid;
+  gap: 8px;
+}
+
+.wheel-mix-step {
+  padding: 8px 10px;
+  border: 1px solid #3f4052;
+  border-radius: 6px;
+  background: #1e1e2e;
+  min-width: 0;
+}
+
+.wheel-mix-step::marker {
+  color: #d4af37;
+  font-weight: 700;
+}
+
+.wheel-mix-head {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  color: #f0e6d2;
+}
+
+.wheel-mix-white {
+  margin: 10px 0 0;
+  color: #f0e6d2;
+}
+
+.wheel-mix-pct {
+  color: #d4af37;
+  font-weight: 700;
+}
+
+.wheel-mix-role {
+  margin: 4px 0 0;
+  font-size: 0.9rem;
+  color: #b8b0a0;
+}
+
+.wheel-mix-paint {
+  margin: 4px 0 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  overflow-wrap: anywhere;
+}
+
 /* --- Value check --- */
 .wheel-value-row {
   list-style: none;

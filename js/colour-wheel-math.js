@@ -21,6 +21,13 @@ const ColourWheelMath = (function () {
   // Hue mode: degrees of penalty per OKLCH chroma unit a paint is duller than the target.
   // A paint can be dulled but not made brighter, and near-neutral paints have unreliable hue angles.
   const CHROMA_SHORTFALL_WEIGHT = 100;
+  // Hue mode: degrees of penalty per OKLab L unit of value gap, and the largest gap still called close
+  // (a light skin tone is not a match for a mid brown, even with the same hue angle).
+  const VALUE_GAP_WEIGHT = 50;
+  const CLOSE_MATCH_MAX_VALUE_GAP = 0.25;
+  // Mixing recipe: OKLab L of equal parts of the three primaries (a dark neutral), and the smallest share shown.
+  const NEUTRAL_MIX_VALUE = 0.2;
+  const MIN_RECIPE_SHARE = 0.03;
 
   // artist-hue-v1: [HSL hue, RYB hue]
   const HUE_ANCHORS = Object.freeze([[0, 0], [30, 60], [60, 120], [120, 180], [240, 240], [270, 300], [360, 360]]);
@@ -54,6 +61,12 @@ const ColourWheelMath = (function () {
     angle: index * 30,
     type: index % 4 === 0 ? 'primary' : index % 2 === 0 ? 'secondary' : 'tertiary'
   })));
+
+  const PRIMARIES = Object.freeze([
+    Object.freeze({ id: 'red', name: 'Red', sector: 0 }),
+    Object.freeze({ id: 'yellow', name: 'Yellow', sector: 4 }),
+    Object.freeze({ id: 'blue', name: 'Blue', sector: 8 })
+  ]);
 
   // ---------- plain colour helpers (no dependency) ----------
 
@@ -145,6 +158,7 @@ const ColourWheelMath = (function () {
       toOklch: c.converter('oklch'),
       toOklab: c.converter('oklab'),
       toLab65: c.converter('lab65'),
+      toRgb: c.converter('rgb'),
       deltaE: c.differenceCiede2000(),
       formatHex: c.formatHex,
       interpolate: c.interpolate
@@ -251,10 +265,12 @@ const ColourWheelMath = (function () {
 
   /**
    * Ranks catalogue paints against a target colour. Metals, fluorescents and washes are never candidates.
-   * - by 'hue' (hue harmonies): only chromatic paints; close = OKLCH hue within CLOSE_MATCH_MAX_HUE_DIFF.
-   *   Ranked by hue difference plus CHROMA_SHORTFALL_WEIGHT × how much duller the paint is than the target.
+   * - by 'hue' (hue harmonies): only chromatic paints; close = OKLCH hue within CLOSE_MATCH_MAX_HUE_DIFF and
+   *   value (OKLab L) within CLOSE_MATCH_MAX_VALUE_GAP. Ranked by hue difference plus
+   *   CHROMA_SHORTFALL_WEIGHT × how much duller the paint is than the target plus VALUE_GAP_WEIGHT × value gap.
    * - by 'deltaE' (value scales): close = ΔE2000 ≤ CLOSE_MATCH_MAX_DELTA_E (and hue close for chromatic
    *   targets); neutral targets also accept neutral paints.
+   * Close paints always rank before the rest.
    * @param {string} targetHex
    * @param {Object[]} paints
    * @param {{ownedOnly?: boolean, by?: 'hue'|'deltaE', exclude?: Object, limit?: number}} [options]
@@ -284,17 +300,21 @@ const ColourWheelMath = (function () {
         paint,
         hex,
         hueDiff: diff,
-        score: diff === null ? Infinity : diff + CHROMA_SHORTFALL_WEIGHT * Math.max(0, t.c - p.c),
+        score: diff === null ? Infinity
+          : diff + CHROMA_SHORTFALL_WEIGHT * Math.max(0, t.c - p.c) + VALUE_GAP_WEIGHT * Math.abs(deltaL),
         deltaE,
         deltaL,
         value: Math.abs(deltaL) < SIMILAR_VALUE_DELTA ? 'similar' : deltaL > 0 ? 'lighter' : 'darker',
-        isClose: valueMode ? deltaE <= CLOSE_MATCH_MAX_DELTA_E && (neutralTarget || hueClose) : hueClose
+        isClose: valueMode
+          ? deltaE <= CLOSE_MATCH_MAX_DELTA_E && (neutralTarget || hueClose)
+          : hueClose && Math.abs(deltaL) <= CLOSE_MATCH_MAX_VALUE_GAP
       });
     }
 
+    const closeFirst = (a, b) => Number(b.isClose) - Number(a.isClose);
     ranked.sort(by === 'deltaE'
-      ? (a, b) => a.deltaE - b.deltaE
-      : (a, b) => (a.score - b.score) || (a.deltaE - b.deltaE));
+      ? (a, b) => closeFirst(a, b) || (a.deltaE - b.deltaE)
+      : (a, b) => closeFirst(a, b) || (a.score - b.score) || (a.deltaE - b.deltaE));
     return limit > 0 ? ranked.slice(0, limit) : ranked;
   }
 
@@ -313,6 +333,128 @@ const ColourWheelMath = (function () {
   function sectorOf(hex) {
     const h = rybHue(hex);
     return h === null || isNeutral(hex) ? null : SECTORS[sectorIndexOf(h)];
+  }
+
+  // ---------- mixing recipe ----------
+
+  function inGamut(colour) {
+    const { r, g, b } = getEngine().toRgb(colour);
+    return [r, g, b].every(v => v > -1e-6 && v < 1 + 1e-6);
+  }
+
+  /** Largest sRGB-displayable OKLCH chroma for a lightness and hue. */
+  function maxChroma(l, h) {
+    let lo = 0, hi = 0.4;
+    for (let i = 0; i < 24; i++) {
+      const mid = (lo + hi) / 2;
+      if (inGamut({ mode: 'oklch', l, c: mid, h })) lo = mid;
+      else hi = mid;
+    }
+    return lo;
+  }
+
+  const cuspCache = new Map();
+
+  /** Most saturated sRGB colour of an OKLCH hue: {l, c}. */
+  function cuspOf(h) {
+    const key = Math.round(wrap(h) * 10);
+    if (cuspCache.has(key)) return cuspCache.get(key);
+    const scan = (from, to, step, best) => {
+      for (let l = from; l <= to + 1e-9; l += step) {
+        const c = maxChroma(l, h);
+        if (c > best.c) best = { l, c };
+      }
+      return best;
+    };
+    let best = scan(0.02, 0.98, 0.02, { l: 0.5, c: 0 });
+    best = scan(Math.max(0.01, best.l - 0.02), Math.min(0.99, best.l + 0.02), 0.002, best);
+    cuspCache.set(key, best);
+    return best;
+  }
+
+  /** Share of each primary [red, yellow, blue] in a pure RYB hue (neighbouring primaries only). */
+  function primaryWeights(rybDegrees) {
+    const h = wrap(rybDegrees);
+    const segment = Math.floor(h / 120) % 3, t = (h - segment * 120) / 120;
+    const weights = [0, 0, 0];
+    weights[segment] = 1 - t;
+    weights[(segment + 1) % 3] += t;
+    return weights;
+  }
+
+  /** Whole percentages that add up to 100 (largest remainder). */
+  function roundPercents(shares) {
+    const exact = shares.map(s => s * 100);
+    const result = exact.map(Math.floor);
+    const order = exact.map((v, i) => [v - result[i], i]).sort((a, b) => b[0] - a[0]);
+    for (let k = 0, left = 100 - result.reduce((a, b) => a + b, 0); k < left; k++) result[order[k % order.length][1]]++;
+    return result;
+  }
+
+  /** Small whole-number parts (e.g. 2 : 2 : 1) close to the given shares, or null. */
+  function simpleRatio(shares) {
+    const total = shares.reduce((a, b) => a + b, 0);
+    if (shares.length < 2 || !total) return null;
+    for (let n = 2; n <= 12; n++) {
+      const counts = shares.map(s => Math.round(s / total * n));
+      const sum = counts.reduce((a, b) => a + b, 0);
+      if (counts.every(c => c >= 1) && shares.every((s, i) => Math.abs(counts[i] / sum - s / total) <= 0.04)) return counts;
+    }
+    return null;
+  }
+
+  /**
+   * Starting recipe to mix a colour from the three RYB primaries plus white — the classic
+   * "brown = red + yellow + blue" exercise. Not a pigment simulation.
+   *
+   * Model, at the colour's OKLCH hue: colour = pure hue (the most saturated sRGB colour of that hue)
+   * + dark neutral (equal parts of the three primaries, OKLab L = NEUTRAL_MIX_VALUE) + white, solved on
+   * chroma and lightness. The pure hue is split between its neighbouring primaries by RYB hue.
+   * Layer order: primaries on the complement side first (they dull and darken: complementary
+   * underpainting), then the others from darkest to lightest.
+   *
+   * @returns {{hex: string, neutral: boolean, parts: Object[], order: Object[], white: (Object|null), ratio: (number[]|null)}}
+   *   parts: primaries with id, name, hex (wheel sector), share, percent (of the whole mix) and role
+   *   ('hue' | 'complement' | 'neutral'); ratio: whole parts of the primaries, in `parts` order.
+   */
+  function mixRecipe(hex) {
+    const colour = requireHex(hex);
+    const { l, c, h } = oklch(colour);
+    const ryb = isNeutral(colour) ? null : rybHue(colour);
+    const cusp = ryb === null || h === null ? null : cuspOf(h);
+    const hueShare = cusp && cusp.c > 0 ? Math.min(1, c / cusp.c) : 0;
+    const lp = cusp ? cusp.l : 0;
+    const dark = Math.min(1 - hueShare, Math.max(0, ((1 - hueShare) + hueShare * lp - l) / (1 - NEUTRAL_MIX_VALUE)));
+    const white = Math.max(0, 1 - hueShare - dark);
+
+    const hueWeights = ryb === null ? [0, 0, 0] : primaryWeights(ryb);
+    const complementWeights = ryb === null ? [0, 0, 0] : primaryWeights(ryb + 180);
+    const raw = hueWeights.map(w => hueShare * w + dark / 3).concat(white);
+    const kept = raw.map(s => (s >= MIN_RECIPE_SHARE ? s : 0));
+    const total = kept.reduce((a, b) => a + b, 0);
+    const shares = kept.map(s => s / total);
+    const percents = roundPercents(shares);
+
+    const parts = PRIMARIES.map((p, i) => Object.freeze({
+      ...p,
+      hex: sectorHex(p.sector),
+      share: shares[i],
+      percent: percents[i],
+      // Complement side: closer to the complement than to the hue, and there mostly to dull the colour
+      role: ryb === null ? 'neutral'
+        : hueWeights[i] < complementWeights[i] && hueShare * hueWeights[i] < dark / 3 ? 'complement' : 'hue'
+    })).filter(p => p.share > 0);
+    const order = parts.slice().sort((a, b) =>
+      (Number(b.role === 'complement') - Number(a.role === 'complement')) || (valueOf(a.hex) - valueOf(b.hex)));
+
+    return Object.freeze({
+      hex: colour,
+      neutral: ryb === null,
+      parts: Object.freeze(parts),
+      order: Object.freeze(order),
+      white: shares[3] > 0 ? Object.freeze({ share: shares[3], percent: percents[3] }) : null,
+      ratio: simpleRatio(parts.map(p => p.share))
+    });
   }
 
   // ---------- underpainting table ----------
@@ -362,9 +504,14 @@ const ColourWheelMath = (function () {
     CLOSE_MATCH_MAX_HUE_DIFF,
     CLOSE_MATCH_MAX_DELTA_E,
     CHROMA_SHORTFALL_WEIGHT,
+    VALUE_GAP_WEIGHT,
+    CLOSE_MATCH_MAX_VALUE_GAP,
+    NEUTRAL_MIX_VALUE,
+    MIN_RECIPE_SHARE,
     HUE_ANCHORS,
     HARMONIES,
     SECTORS,
+    PRIMARIES,
     isReady,
     normaliseHex,
     hexToRgb,
@@ -393,6 +540,7 @@ const ColourWheelMath = (function () {
     sectorHex,
     sectorIndexOf,
     sectorOf,
+    mixRecipe,
     findUnderpainting
   });
 })();

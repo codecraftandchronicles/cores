@@ -20,6 +20,8 @@ tests/
 - Tab position (right after COLOURS), click and `/#wheel` deep link, hidden search controls
 - RYB complement vectors, complement round trip (≤ 1°), and swatch counts and angles for the 7 harmonies
 - Neutrals have no complement; metallics, washes and fluorescents are never match candidates
+- Matches keep the target's value (a mid brown's triad is not matched to light paints)
+- Mixing recipe: a brown is blue → red → yellow at 2 : 2 : 1 (red : yellow : blue) plus white; a pure primary is 100 %; a grey is equal primaries plus white; the card lists your paints and metallics get a note
 - "burnt red" flow: always searches the whole catalogue, a close owned paint wins, and the RYB reference is the fallback (mocked `colours.json`)
 - Harmony descriptions, HEX input validation, neutral/metal guidance and underpainting sources
 - Keyboard: wheel sectors (arrow keys) and harmony radios

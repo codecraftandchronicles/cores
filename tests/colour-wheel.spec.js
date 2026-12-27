@@ -142,6 +142,51 @@ test.describe('Colour wheel maths (RYB)', () => {
     // AK Light Yellow (AK17014), not AK Beige (AK11030), for the yellow of a red triad
     expect(codes).toEqual(['AK17014', 'AK17014']);
   });
+
+  test('matches keep the value of the target, not just its hue', async ({ page }) => {
+    const result = await page.evaluate(() => {
+      const M = ColourWheelMath;
+      const paints = DataService.getColours();
+      return M.harmony('#7F6244', 'triadic').map(target => {
+        const m = M.rankMatches(target, paints, { ownedOnly: false, by: 'hue' })[0];
+        return { code: m.paint.Code, gap: Math.abs(M.valueOf(m.hex) - M.valueOf(target)) };
+      });
+    });
+    // A mid brown's triad gets Burnt Red, Grass Green and Amethyst Blue, not light skin or mint tones
+    expect(result.map(r => r.code)).toEqual(['AK11097', 'AK11140', 'AK11183']);
+    for (const r of result) expect(r.gap).toBeLessThanOrEqual(0.25);
+  });
+
+  test('mixing recipe builds a brown from red, yellow and a little blue', async ({ page }) => {
+    const result = await page.evaluate(() => {
+      const M = ColourWheelMath;
+      const summary = hex => {
+        const r = M.mixRecipe(hex);
+        return {
+          parts: Object.fromEntries(r.parts.map(p => [p.id, { percent: p.percent, role: p.role }])),
+          order: r.order.map(p => p.id),
+          white: r.white ? r.white.percent : 0,
+          ratio: r.ratio
+        };
+      };
+      return { brown: summary('#7F6244'), yellow: summary(M.sectorHex(4)), grey: summary('#808080') };
+    });
+
+    const { brown, yellow, grey } = result;
+    expect(brown.order).toEqual(['blue', 'red', 'yellow']);
+    expect(brown.ratio).toEqual([2, 2, 1]);
+    expect(brown.parts.blue.role).toBe('complement');
+    expect(brown.parts.red.role).toBe('hue');
+    expect(brown.parts.blue.percent).toBeLessThan(brown.parts.red.percent);
+    expect(Math.abs(brown.parts.red.percent - brown.parts.yellow.percent)).toBeLessThanOrEqual(5);
+    expect(brown.white).toBeGreaterThan(0);
+
+    expect(yellow).toEqual({ parts: { yellow: { percent: 100, role: 'hue' } }, order: ['yellow'], white: 0, ratio: null });
+
+    expect(grey.ratio).toEqual([1, 1, 1]);
+    expect(Object.values(grey.parts).every(p => p.role === 'neutral')).toBe(true);
+    expect(grey.white).toBeGreaterThan(0);
+  });
 });
 
 test.describe('Colour wheel UI', () => {
@@ -266,6 +311,31 @@ test.describe('Colour wheel UI', () => {
     await hex.press('Enter');
     await expect(page.locator('#wheel-hex-error')).toBeVisible();
     await expect(hex).toHaveAttribute('aria-invalid', 'true');
+  });
+
+  test('mixing card shows a brown as blue, then red, then yellow with your paints', async ({ page }) => {
+    await openWheel(page);
+    await page.locator('#wheel-hex-input').fill('#7F6244');
+
+    const mix = page.locator('#wheel-mix');
+    await expect(mix.locator('.wheel-mix-ratio')).toHaveText('About 2 red : 2 yellow : 1 blue, plus white.');
+    const steps = mix.locator('.wheel-mix-step');
+    await expect(steps).toHaveCount(3);
+    await expect(steps.nth(0)).toHaveAttribute('data-primary', 'blue');
+    await expect(steps.nth(0)).toContainText('complementary underpainting');
+    await expect(steps.nth(0)).toContainText('AK Ultramarine');
+    await expect(steps.nth(1)).toHaveAttribute('data-primary', 'red');
+    await expect(steps.nth(1)).toContainText('AK Cadmium Red');
+    await expect(steps.nth(2)).toHaveAttribute('data-primary', 'yellow');
+    await expect(steps.nth(2)).toContainText('AK Light Yellow');
+    await expect(mix.locator('.wheel-mix-white')).toContainText('White');
+    await expect(mix.locator('.wheel-mix-seg')).toHaveCount(4);
+
+    await page.locator('input[name="wheel-harmony"][value="triadic"]').check();
+    await expect(page.locator('.wheel-harmony-what')).toContainText('not a mixing recipe');
+
+    await choosePaint(page, 'sterling');
+    await expect(mix).toHaveText('Metallic paints are not mixed from primaries.');
   });
 
   test('wheel sectors and harmony radios work with the keyboard', async ({ page }) => {
