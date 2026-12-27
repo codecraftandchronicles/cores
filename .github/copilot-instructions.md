@@ -14,6 +14,7 @@ A dependency-free static SPA for miniature painters to browse paint catalogues, 
   - Google Fonts: Cinzel Decorative, Cormorant Garamond
   - Flag Icons
   - GoatCounter analytics
+  - Culori 4.0.2 (`bundled/culori.min.js` from jsDelivr, pinned with SRI) — colour maths for the Colour Wheel tab only
 
 ---
 
@@ -23,11 +24,14 @@ A dependency-free static SPA for miniature painters to browse paint catalogues, 
 index.html          ← App shell; all tab buttons and search controls live here
 css/style.css       ← All styling — dark theme, grid layout, mobile overrides
 js/app.js           ← All application logic (state, search, rendering, events)
+js/colour-wheel-math.js ← ColourWheelMath: pure RYB/OKLCH colour maths (harmonies, matching, underpainting lookup)
+js/colour-wheel.js  ← ColourWheel: COLOUR WHEEL tab UI (render(container))
 data/
   colours.json      ← colours[] array
   effects.json      ← effects[] array
   projects.json     ← projects[] array
   tools.json        ← tools[] array
+  underpainting.json ← curated underpainting advice for the Colour Wheel (entries[] + generic)
 tests/              ← Playwright specs (JS)
 PlaywrightTests/    ← Playwright specs (C# / MSTest — legacy parallel suite)
 img/                ← General images
@@ -135,6 +139,18 @@ Tool `ID` must match the strings used in `projects.json` `Materials.Tools` array
 - Add the button in `index.html` with `data-tab="<key>"`.
 - Handle the new key in `switchTab()`, `updateSearchFields()`, `performSearch()`, and `displayResults()`.
 - Putty is the reference pattern for a "static content" tab; colours is the reference for a "searchable data" tab.
+- The Colour Wheel (`TAB_NAMES.WHEEL`) is the reference for a tab rendered by its own module. It needs:
+  - an entry in `TAB_NAMES`, the mobile indicator `tabNames` map and the `syncTabWithHash()` map;
+  - the static-tab branch in `switchTab()`;
+  - a `performSearch()` branch that calls `ColourWheel.render(resultsContainer)`;
+  - the early return in `displayResults()`.
+
+### Colour Wheel Rules
+- **RYB only.** Harmonies are computed on the painter's wheel via the `artist-hue-v1` piecewise mapping in `colour-wheel-math.js`. Do not add RGB/screen complements.
+- Culori's `differenceCiede2000()` must be used with `lab65` colours (validated against Sharma 2005).
+- Only solid chromatic paints are match candidates. `classifyPaint()` excludes metallics, washes and fluorescents, and neutrals (OKLCH chroma < 0.02) have no hue complement.
+- `underpainting.json` references paints by `Code` and must only use `https` source URLs.
+- Keep the maths pure in `ColourWheelMath` so it stays testable with `page.evaluate()`. Use `escapeHtml()` for all dynamic text in `colour-wheel.js`.
 
 ### CSS Conventions
 - Dark palette: deep slate backgrounds, amber/gold `#ffc107` for highlights, borders `#3f4052`.

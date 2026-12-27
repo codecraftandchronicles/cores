@@ -10,10 +10,22 @@ tests/
 ├── data-loading.spec.js   # Data loading and validation tests
 ├── ui-components.spec.js  # UI component tests
 ├── business-logic.spec.js # Business logic and error handling tests
+├── colour-wheel.spec.js   # COLOUR WHEEL tab (RYB harmonies, paint matching)
 └── example.spec.js        # Example test (from Playwright)
 ```
 
 ## Test Coverage
+
+### Colour Wheel Tests (`colour-wheel.spec.js`)
+- Tab position (right after COLOURS), click and `/#wheel` deep link, hidden search controls
+- RYB complement vectors, complement round trip (≤ 1°), and swatch counts and angles for the 7 harmonies
+- Neutrals have no complement; metallics, washes and fluorescents are never match candidates
+- "burnt red" flow: always searches the whole catalogue, a close owned paint wins, and the RYB reference is the fallback (mocked `colours.json`)
+- Harmony descriptions, HEX input validation, neutral/metal guidance and underpainting sources
+- Keyboard: wheel sectors (arrow keys) and harmony radios
+- XSS payload in paint names is escaped
+- Culori CDN failure shows "Colour engine unavailable"; failed `underpainting.json` hides the card
+- No horizontal overflow at 375 px
 
 ### 1. Main Functionality Tests (`cores.spec.js`)
 - Page loading and initial data display

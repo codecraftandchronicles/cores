@@ -6,7 +6,8 @@ A dependency-free static SPA for browsing paint catalogues, textures, bench-test
 
 - **Frontend**: Vanilla JavaScript (ES6+), HTML5, CSS3
 - **Styling**: Bootstrap 5.3 (tooltips only), custom CSS, dark theme
-- **Data**: JSON files (colours.json, effects.json, projects.json, tools.json)
+- **Colour maths**: [Culori](https://culorijs.org/) 4.0.2 (CDN, pinned with SRI) — used only by the Colour Wheel tab
+- **Data**: JSON files (colours.json, effects.json, projects.json, tools.json, underpainting.json)
 - **Testing**: Playwright (Node.js + bare HTTP server on port 3000)
 - **Analytics**: GoatCounter
 - **Icons**: Bootstrap Icons, Font Awesome 6
@@ -15,11 +16,12 @@ A dependency-free static SPA for browsing paint catalogues, textures, bench-test
 
 ## Architecture Overview
 
-Single-page application with four main tabs (state-driven routing via `window.location.hash`):
+Single-page application with these main tabs (state-driven routing via `window.location.hash`):
 
 | Tab | Content | Behaviour |
 |-----|---------|-----------|
 | **Colours** | Searchable colour index | Filters by temperature, phase, saturation, manufacturer |
+| **Colour Wheel** (`#wheel`) | Painter's (RYB) colour wheel | Pick one of your paints, a HEX or a wheel sector; shows the harmony, your closest paints, a value check and an underpainting suggestion |
 | **Effects** | Searchable texture/effect index | Global search + field-specific filters |
 | **Projects** | Accordion-style project log | Links materials to colour/effect/tool codes; images from `img/projects/` |
 | **Putty** | Static utility reference | Injected HTML; no filtering |
@@ -31,6 +33,20 @@ Single-page application with four main tabs (state-driven routing via `window.lo
 - All datasets loaded in parallel on `DOMContentLoaded` via `PageLoad()`
 
 **Data flow**: `performSearch()` → filter active dataset → `sortResults()` → `displayResults()`
+
+### Colour Wheel tab
+
+A painting-oriented colour wheel for complementary underpainting with acrylics (miniatures, busts, dioramas, canvases).
+
+- **RYB only.** Hues are rotated on the painter's wheel (red ↔ green, blue ↔ orange, yellow ↔ violet). There is no RGB/screen complement.
+- **Seven harmonies:** Complementary, Split complementary, Analogous, Triadic, Square, Rectangle and Monochromatic. Each one comes with a short description of what it is for.
+- **Whole catalogue, your paints first:** every harmony colour is matched against the whole catalogue. If you own the same or a close paint (`Owned` in `colours.json`), yours is shown, with the closest catalogue paint as a note when it is a different one. If nothing in the catalogue is close, the RYB reference HEX is shown. Metallics, washes, fluorescents and neutrals are never suggested as matches.
+- **Underpainting suggestion:** curated advice from `data/underpainting.json`, with evidence badges and sources. The section is hidden if the file cannot load.
+- **Files:**
+  - `js/colour-wheel-math.js` (`ColourWheelMath`, pure functions);
+  - `js/colour-wheel.js` (`ColourWheel.render(container)`, UI);
+  - `data/underpainting.json`.
+- **Dependency:** Culori 4.0.2, loaded from jsDelivr with an SRI hash. ΔE2000 uses Culori's `lab65` mode. If Culori fails to load, the tab shows "Colour engine unavailable" and the rest of the site keeps working.
 
 ## How to Run
 
