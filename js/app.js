@@ -2,6 +2,7 @@
 // Tab identifiers
 const TAB_NAMES = Object.freeze({
   COLOURS: 'colours',
+  WHEEL: 'wheel',
   EFFECTS: 'effects',
   PUTTY: 'putty',
   PROJECTS: 'projects',
@@ -1315,6 +1316,7 @@ function switchTab(tab) {
     // Update mobile tab indicator
     const tabNames = {
       'colours': 'COLOURS',
+      'wheel': 'COLOUR WHEEL',
       'effects': 'EFFECTS',
       'putty': 'PUTTY',
       'projects': 'PROJECTS',
@@ -1351,9 +1353,11 @@ function switchTab(tab) {
     }
     validateSearchButton();
 
-    if (tab === 'putty' || tab === 'projects' || tab === 'recipes' || tab === 'about') {
+    if (tab === 'putty' || tab === 'projects' || tab === 'recipes' || tab === 'about' || tab === 'wheel') {
+      // Re-selecting the wheel (e.g. the late window 'load' hash sync) must not wipe what the user is typing
+      const keepWheel = tab === TAB_NAMES.WHEEL && previousTab === tab;
       if (resultsEl) {
-        resultsEl.innerHTML = '';
+        if (!keepWheel) resultsEl.innerHTML = '';
         resultsEl.classList.add('massa-active');
       }
       if (searchControls) searchControls.style.setProperty('display', 'none', 'important');
@@ -1637,6 +1641,18 @@ function performSearch() {
         return;
     }
 
+    if (currentTab === TAB_NAMES.WHEEL) {
+        const resultsContainer = document.getElementById('results');
+        resultsInfo.innerHTML = '';
+        document.querySelector('.search-controls').style.display = 'none';
+        if (typeof ColourWheel !== 'undefined') {
+            ColourWheel.render(resultsContainer);
+        } else {
+            resultsContainer.innerHTML = '<p role="alert">Colour wheel unavailable. Please reload the page.</p>';
+        }
+        return;
+    }
+
     const selectedFilters = {};
     document.querySelectorAll('.filter-checkboxes input[type="checkbox"]:checked').forEach(checkbox => {
         const field = checkbox.dataset.field;
@@ -1700,7 +1716,7 @@ function sortResults(dataList) {
 }
 
 function displayResults(results = null) {
-  if (currentTab === TAB_NAMES.PUTTY) {
+  if (currentTab === TAB_NAMES.PUTTY || currentTab === TAB_NAMES.WHEEL) {
       return; 
   }
 
@@ -2923,6 +2939,7 @@ function syncTabWithHash() {
 
   const tabMap = {
     [TAB_NAMES.COLOURS]: TAB_NAMES.COLOURS,
+    [TAB_NAMES.WHEEL]: TAB_NAMES.WHEEL,
     [TAB_NAMES.EFFECTS]: TAB_NAMES.EFFECTS,
     [TAB_NAMES.PUTTY]: TAB_NAMES.PUTTY,
     [TAB_NAMES.PROJECTS]: TAB_NAMES.PROJECTS,

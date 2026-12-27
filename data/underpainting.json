@@ -1,0 +1,341 @@
+{
+  "version": 1,
+  "notes": "Curated from the colour study (master table §13). Paints are referenced by catalogue Code. Matching: paintCodes first, then kinds + OKLCH hue (degrees, wraps when min > max), chroma and lightness ranges; first match wins, so order matters.",
+  "generic": {
+    "family": "General rule",
+    "lightBase": "Keep a light, clean base where the final colour must stay bright (highlights).",
+    "shadow": "Use the complement diluted, and only in the shadows and recesses, to mute and deepen the final colour.",
+    "caution": "A continuous complementary layer under a translucent paint makes everything darker and greyer. Test on a spare model first.",
+    "evidence": "test",
+    "sources": [
+      { "label": "Massive Voodoo — complementary colours", "url": "https://massivevoodoo.blogspot.com/2015/03/theory-thursday-2-complementary-colors.html" },
+      { "label": "Richard Gray — Ork Painboy (complement only in the shadows)", "url": "https://richardgraycreations.com/how-to-paint-an-ork-painboy-green-skin-and-leather/" }
+    ]
+  },
+  "entries": [
+    {
+      "id": "fluorescent",
+      "family": "Fluorescents",
+      "match": { "paintCodes": ["AK11049", "GM72160"], "kinds": ["fluor"], "chroma": [0, 1] },
+      "finalPaints": ["AK11049", "GM72160"],
+      "lightBase": "White base is mandatory — fluorescents only glow over white.",
+      "lightBasePaints": ["AK11001"],
+      "shadow": "Use them as accents or for OSL (object source lighting), not as an automatic complement.",
+      "shadowPaints": [],
+      "caution": "Fluorescents are never suggested as complementary matches.",
+      "evidence": "test",
+      "sources": []
+    },
+    {
+      "id": "steel-tmm",
+      "family": "Steel / silver (true metallic)",
+      "match": { "paintCodes": ["TMM77716", "CIT-21-25"], "kinds": ["metal"], "chroma": [0, 0.06] },
+      "finalPaints": ["TMM77716"],
+      "lightBase": "Black underneath.",
+      "lightBasePaints": ["AK11029"],
+      "shadow": "Glaze with Wash Umber (dirty / warm), or with very diluted Dark Prussian Blue or Amethyst Blue (cool / ambient).",
+      "shadowPaints": ["GMM73203", "AK11189", "AK11183"],
+      "caution": "Neutral: no hue complement. The shadow colour comes from the environment.",
+      "evidence": "partly-documented",
+      "sources": [
+        { "label": "Richard Gray — metallics", "url": "https://richardgraycreations.com/how-to-paint-metallics/" }
+      ]
+    },
+    {
+      "id": "gold-tmm",
+      "family": "Gold (true metallic)",
+      "match": { "paintCodes": ["TMM77723", "CIT-21-32", "70.878", "72.055", "77.725"], "kinds": ["metal"], "hue": [40, 120], "chroma": [0.03, 1] },
+      "finalPaints": ["TMM77723"],
+      "lightBase": "Burnt Red or a dark brown underneath.",
+      "lightBasePaints": ["AK11097"],
+      "shadow": "Wash Umber in the recesses; very diluted Deep Purple for contrast; diluted Archaic Turquoise for verdigris.",
+      "shadowPaints": ["GMM73203", "AK11074", "AK11172"],
+      "caution": "Do not cover the metallic shine with opaque paint. Gold has a hue (yellow-orange), so violet or blue-green glazes work as contrast.",
+      "evidence": "partly-documented",
+      "sources": [
+        { "label": "Richard Gray — metallics", "url": "https://richardgraycreations.com/how-to-paint-metallics/" }
+      ],
+      "seeAlso": ["gold-nmm"]
+    },
+    {
+      "id": "gold-nmm",
+      "family": "Gold (non-metallic metal, NMM)",
+      "match": {},
+      "finalPaints": ["AK11097", "AK11077", "AK17014", "AK11004"],
+      "lightBase": "Black, then Burnt Red.",
+      "lightBasePaints": ["AK11029", "AK11097"],
+      "shadow": "Value scale: Black + Burnt Red → Burnt Red → Light Orange → Light Yellow → Ivory; shadows with a touch of Dark Prussian Blue.",
+      "shadowPaints": ["AK11189"],
+      "caution": "The reflections sell the metal. Practise on a simple sword first.",
+      "evidence": "documented",
+      "sources": [
+        { "label": "The Army Painter Academy — NMM gold (Robert Karlsson)", "url": "https://thearmypainter.com/en-gb/blogs/explore/the-army-painter-academy-masterclass-non-metallic-gold" }
+      ]
+    },
+    {
+      "id": "white",
+      "family": "White",
+      "match": { "paintCodes": ["AK11001", "AK11002", "AK11004"], "chroma": [0, 0.045], "lightness": [0.9, 1.01] },
+      "finalPaints": ["AK11001", "AK11002", "AK11004"],
+      "lightBase": "Ivory or Off-White.",
+      "lightBasePaints": ["AK11004", "AK11002"],
+      "shadow": "Ash Grey + a touch of Light Prussian Blue (cool white), or + Wash Umber (warm white).",
+      "shadowPaints": ["AK11024", "AK11186", "GMM73203"],
+      "caution": "No hue complement. Keep pure white for the brightest highlights only.",
+      "evidence": "test",
+      "sources": []
+    },
+    {
+      "id": "black",
+      "family": "Black",
+      "match": { "paintCodes": ["AK11029", "CIT-21-28"], "chroma": [0, 0.045], "lightness": [0, 0.3] },
+      "finalPaints": ["AK11029"],
+      "lightBase": "Black.",
+      "lightBasePaints": ["AK11029"],
+      "shadow": "Highlights instead: Black + Dark Prussian Blue or Deep Purple, then + Ash Grey.",
+      "shadowPaints": ["AK11189", "AK11074", "AK11024"],
+      "caution": "No hue complement.",
+      "evidence": "test",
+      "sources": []
+    },
+    {
+      "id": "stone",
+      "family": "Stone / grey",
+      "match": { "paintCodes": ["AK11024"], "chroma": [0, 0.045] },
+      "finalPaints": ["AK11024", "AK11029", "AK11001"],
+      "lightBase": "Ash Grey.",
+      "lightBasePaints": ["AK11024"],
+      "shadow": "Subtle variations: Ash Grey + a touch of Light Prussian Blue (cool) or + Wash Umber (warm).",
+      "shadowPaints": ["AK11186", "GMM73203"],
+      "caution": "No hue complement — choose a temperature instead. Not all stone is grey.",
+      "evidence": "test",
+      "sources": []
+    },
+    {
+      "id": "skin-light",
+      "family": "Light skin",
+      "match": { "paintCodes": ["AK11055"], "hue": [45, 85], "chroma": [0.03, 0.09], "lightness": [0.75, 0.95] },
+      "finalPaints": ["AK11055"],
+      "lightBase": "Beige.",
+      "lightBasePaints": ["AK11030"],
+      "shadow": "Sunny Skin Tone + Burnt Red (warm shadow). Localised undertones: very diluted Grass Green on the chin, Violet Red on cheeks and nose, Amethyst Blue in the eye sockets.",
+      "shadowPaints": ["AK11097", "AK11140", "AK11075", "AK11183"],
+      "caution": "There is no universal \"complement of skin\". Adjust to the person and the light.",
+      "evidence": "partly-documented",
+      "sources": [
+        { "label": "Monument Hobbies — skin undertones", "url": "https://www.youtube.com/watch?v=yMB2_m7k23g" },
+        { "label": "Richard Gray — how to paint skin", "url": "https://richardgraycreations.com/how-to-paint-skin/" }
+      ]
+    },
+    {
+      "id": "skin-mid",
+      "family": "Medium / dark skin",
+      "match": { "hue": [35, 80], "chroma": [0.04, 0.12], "lightness": [0.5, 0.75] },
+      "finalPaints": ["AK11097", "AK11055"],
+      "lightBase": "Burnt Red + Sunny Skin Tone (mix).",
+      "lightBasePaints": ["AK11097", "AK11055"],
+      "shadow": "Deep Purple or Violet Red; cool reflections with very diluted Light Prussian Blue.",
+      "shadowPaints": ["AK11074", "AK11075", "AK11186"],
+      "caution": "Study a reference; do not lighten with white alone.",
+      "evidence": "partly-documented",
+      "sources": [
+        { "label": "Forgone Miniatures — warm undertone tests", "url": "https://www.forgoneminiatures.co.uk/blog/testing-painting-techniques-yellow-armour" }
+      ]
+    },
+    {
+      "id": "brown-leather",
+      "family": "Brown / leather",
+      "match": { "paintCodes": ["AK11097", "GMM73203"], "hue": [30, 95], "chroma": [0.03, 0.12], "lightness": [0, 0.5] },
+      "finalPaints": ["AK11097", "GMM73203"],
+      "lightBase": "Burnt Red.",
+      "lightBasePaints": ["AK11097"],
+      "shadow": "Wash Umber in the recesses; a touch of Dark Prussian Blue in the deepest shadow.",
+      "shadowPaints": ["GMM73203", "AK11189"],
+      "caution": "Brown already has low chroma: use very little complement.",
+      "evidence": "test",
+      "sources": [],
+      "seeAlso": ["wood"]
+    },
+    {
+      "id": "wood",
+      "family": "Wood",
+      "match": {},
+      "finalPaints": ["AK11097", "GMM73203", "AK11030"],
+      "lightBase": "Beige + Burnt Red.",
+      "lightBasePaints": ["AK11030", "AK11097"],
+      "shadow": "Wash Umber; a touch of Ash Grey for old wood.",
+      "shadowPaints": ["GMM73203", "AK11024"],
+      "caution": "Grain and texture matter more than the complement.",
+      "evidence": "test",
+      "sources": []
+    },
+    {
+      "id": "orange",
+      "family": "Orange",
+      "match": { "paintCodes": ["AK11077"], "hue": [45, 90], "chroma": [0.09, 1], "lightness": [0.45, 1] },
+      "finalPaints": ["AK11077"],
+      "lightBase": "Beige, Ivory or Sunny Skin Tone.",
+      "lightBasePaints": ["AK11030", "AK11004", "AK11055"],
+      "shadow": "Analogous shadow: Burnt Red. Complementary touch: Light Orange + a very small amount of Dark Prussian Blue.",
+      "shadowPaints": ["AK11097", "AK11189"],
+      "caution": "Too much blue kills the orange.",
+      "evidence": "test",
+      "sources": []
+    },
+    {
+      "id": "yellow",
+      "family": "Yellow",
+      "match": { "paintCodes": ["AK17014"], "hue": [90, 118], "chroma": [0.06, 1] },
+      "finalPaints": ["AK17014"],
+      "lightBase": "White, Ivory or Beige.",
+      "lightBasePaints": ["AK11001", "AK11004", "AK11030"],
+      "shadow": "Light Yellow + a touch of Amethyst Blue (brownish-violet yellow). Warm alternative: Burnt Red or Wash Umber in the recesses.",
+      "shadowPaints": ["AK11183", "AK11097", "GMM73203"],
+      "caution": "Never put dark violet under the whole area if the yellow is translucent. Documented painters use brown (Stahly) or warm pink (Forgone) under yellow, not violet.",
+      "evidence": "partly-documented",
+      "sources": [
+        { "label": "Forgone Miniatures — yellow armour tests", "url": "https://www.forgoneminiatures.co.uk/blog/testing-painting-techniques-yellow-armour" },
+        { "label": "Tale of Painters — grimdark Imperial Fists (Stahly)", "url": "https://taleofpainters.com/2025/07/tutorial-how-to-paint-grimdark-imperial-fists/" }
+      ]
+    },
+    {
+      "id": "red-orange",
+      "family": "Orange-red",
+      "match": { "paintCodes": ["AK11085"], "hue": [20, 45], "chroma": [0.12, 1], "lightness": [0.55, 1] },
+      "finalPaints": ["AK11085"],
+      "lightBase": "Sunny Skin Tone or Beige in the highlights.",
+      "lightBasePaints": ["AK11055", "AK11030"],
+      "shadow": "Underpainting: Grass Green diluted only in the shadows + Beige in the highlights. Mixed shadow: Cadmium Red + a touch of Grass Green, or Burnt Red.",
+      "shadowPaints": ["AK11140", "AK11097"],
+      "caution": "Translucent red over continuous green goes dark. Highlight with Light Orange or Sunny Skin Tone, not white (white turns red pink).",
+      "evidence": "partly-documented",
+      "sources": [
+        { "label": "GRG Miniatures — red over different underpaintings", "url": "https://www.youtube.com/watch?v=K9HJ1pZpHRM" }
+      ]
+    },
+    {
+      "id": "red-dark",
+      "family": "Neutral / dark red",
+      "match": { "paintCodes": ["AK11092", "GM72012", "AK11088", "CIT-21-02"], "hue": [20, 45], "chroma": [0.09, 1], "lightness": [0, 0.55] },
+      "finalPaints": ["AK11092", "GM72012", "AK11088"],
+      "lightBase": "Beige in the highlights.",
+      "lightBasePaints": ["AK11030"],
+      "shadow": "Matt Red + a touch of Dark Green, or Deep Red. Cool alternative: Deep Purple.",
+      "shadowPaints": ["AK11146", "AK11088", "AK11074"],
+      "caution": "Translucent red over continuous green goes dark. Deep Red is already a natural shadow for Matt Red.",
+      "evidence": "partly-documented",
+      "sources": [
+        { "label": "GRG Miniatures — red over different underpaintings", "url": "https://www.youtube.com/watch?v=K9HJ1pZpHRM" }
+      ]
+    },
+    {
+      "id": "violet",
+      "family": "Violet",
+      "match": { "paintCodes": ["AK11183", "AK11074"], "hue": [290, 340], "chroma": [0.04, 1] },
+      "finalPaints": ["AK11183", "AK11074"],
+      "lightBase": "Amethyst Blue + Ivory or Beige (warmer highlights than with white).",
+      "lightBasePaints": ["AK11004", "AK11030"],
+      "shadow": "Deep Purple. To neutralise: Amethyst Blue + a touch of Light Yellow.",
+      "shadowPaints": ["AK11074", "AK17014"],
+      "caution": "The complement (yellow) is light: use only a little, and adjust the value too.",
+      "evidence": "test",
+      "sources": []
+    },
+    {
+      "id": "crimson",
+      "family": "Crimson / pinkish red",
+      "match": { "paintCodes": ["AK11075"], "hue": [340, 20], "chroma": [0.08, 1], "lightness": [0, 0.62] },
+      "finalPaints": ["AK11075"],
+      "lightBase": "Ivory or Ash Grey.",
+      "lightBasePaints": ["AK11004", "AK11024"],
+      "shadow": "Violet Red + a touch of Grass Green; deep shadow: Deep Purple.",
+      "shadowPaints": ["AK11140", "AK11074"],
+      "caution": "Used as a filter it is translucent: the base decides the result.",
+      "evidence": "test",
+      "sources": []
+    },
+    {
+      "id": "pink",
+      "family": "Pink",
+      "match": { "hue": [330, 35], "chroma": [0.04, 1], "lightness": [0.62, 1] },
+      "finalPaints": ["AK11075", "AK11001"],
+      "lightBase": "Ivory or Ash Grey.",
+      "lightBasePaints": ["AK11004", "AK11024"],
+      "shadow": "Grey-green (Grass Green + Ash Grey) very diluted in the shadows, or cool violet (diluted Amethyst Blue).",
+      "shadowPaints": ["AK11140", "AK11024", "AK11183"],
+      "caution": "For a clean pink, do not cover everything with green.",
+      "evidence": "test",
+      "sources": []
+    },
+    {
+      "id": "ultramarine",
+      "family": "Ultramarine blue",
+      "match": { "paintCodes": ["AK11179"], "hue": [250, 290], "chroma": [0.1, 1] },
+      "finalPaints": ["AK11179"],
+      "lightBase": "Ultramarine + Ash Grey or White in the highlights.",
+      "lightBasePaints": ["AK11024", "AK11001"],
+      "shadow": "Ultramarine + a touch of Burnt Red (deep, warm blue). Alternative underpainting: Burnt Red only in the recesses.",
+      "shadowPaints": ["AK11097"],
+      "caution": "For a clean blue, keep the orange for the recesses or for the diorama base.",
+      "evidence": "test",
+      "sources": []
+    },
+    {
+      "id": "prussian",
+      "family": "Prussian / greyish blue",
+      "match": { "paintCodes": ["AK11186", "AK11189"], "hue": [215, 290], "chroma": [0.03, 1] },
+      "finalPaints": ["AK11186", "AK11189"],
+      "lightBase": "Light Prussian Blue + White or Ivory.",
+      "lightBasePaints": ["AK11001", "AK11004"],
+      "shadow": "Dark Prussian Blue. To neutralise: + a touch of Burnt Red or Light Orange.",
+      "shadowPaints": ["AK11189", "AK11097", "AK11077"],
+      "caution": "These blues already have low chroma: too much complement turns them grey.",
+      "evidence": "test",
+      "sources": []
+    },
+    {
+      "id": "turquoise",
+      "family": "Turquoise",
+      "match": { "paintCodes": ["AK11172"], "hue": [175, 215], "chroma": [0.04, 1] },
+      "finalPaints": ["AK11172"],
+      "lightBase": "White or Ash Grey.",
+      "lightBasePaints": ["AK11001", "AK11024"],
+      "shadow": "Analogous shadow: Dark Prussian Blue. Complementary touch: Burnt Red, very controlled.",
+      "shadowPaints": ["AK11189", "AK11097"],
+      "caution": "Based on individual experience (Massive Voodoo comments) — test it.",
+      "evidence": "test",
+      "sources": [
+        { "label": "Massive Voodoo — complementary colours", "url": "https://massivevoodoo.blogspot.com/2015/03/theory-thursday-2-complementary-colors.html" }
+      ]
+    },
+    {
+      "id": "mint",
+      "family": "Mint / light green",
+      "match": { "paintCodes": ["AK11143"], "hue": [118, 175], "chroma": [0.04, 0.2], "lightness": [0.8, 1.01] },
+      "finalPaints": ["AK11143"],
+      "lightBase": "White.",
+      "lightBasePaints": ["AK11001"],
+      "shadow": "Grass Green; a touch of very diluted Violet Red.",
+      "shadowPaints": ["AK11140", "AK11075"],
+      "caution": "Very light colour: keep a white base.",
+      "evidence": "test",
+      "sources": []
+    },
+    {
+      "id": "green",
+      "family": "Green",
+      "match": { "paintCodes": ["AK11140", "AK11146"], "hue": [118, 175], "chroma": [0.03, 1] },
+      "finalPaints": ["AK11140", "AK11146"],
+      "lightBase": "Beige or Light Yellow (like Richard Gray's Sand Yellow).",
+      "lightBasePaints": ["AK11030", "AK17014"],
+      "shadow": "Grass Green + a touch of Deep Red or Violet Red (like Gray's Red Wine); deep shadow: Dark Green.",
+      "shadowPaints": ["AK11088", "AK11075", "AK11146"],
+      "caution": "The red is localised in the shadows, not under the whole skin or cloak.",
+      "evidence": "documented",
+      "sources": [
+        { "label": "Richard Gray — Ork Painboy green skin", "url": "https://richardgraycreations.com/how-to-paint-an-ork-painboy-green-skin-and-leather/" },
+        { "label": "Massive Voodoo — orc skin (Roman Lappat)", "url": "https://massivevoodoo.blogspot.com/2009/12/tutorial-painting-orc-skin.html" }
+      ]
+    }
+  ]
+}
