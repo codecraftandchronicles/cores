@@ -43,9 +43,16 @@ A painting-oriented colour wheel for complementary underpainting with acrylics (
 - **Whole catalogue, your paints first:** every harmony colour is matched against the whole catalogue. If you own the same or a close paint (`Owned` in `colours.json`), yours is shown, with the closest catalogue paint as a note when it is a different one. A match must be close in hue **and** in value (lightness), so a mid brown is never matched to a light skin tone. If nothing in the catalogue is close, the RYB reference HEX is shown. Metallics, washes, fluorescents and neutrals are never suggested as matches.
 - **Mix it from the primaries:** a starting recipe to mix the selected colour from red, yellow and blue plus white, matched to your paints. It is the classic "brown = red + yellow + a little blue" exercise, which is a mixing recipe, not the Triadic harmony. Steps follow the layer order: the complement-side primary first (complementary underpainting), then the others from darkest to lightest. For a mid brown this gives blue, then red, then yellow, at about 2 red : 2 yellow : 1 blue.
 - **Underpainting suggestion:** curated advice from `data/underpainting.json`, with evidence badges and sources. The section is hidden if the file cannot load.
+- **Saved references (Save / Load):** **Save** opens a dialog that asks for a nickname and stores the current colour, harmony and selected paint (if any) in Supabase. **Load** opens a search box; type part of a nickname, HEX, harmony or paint, then pick a reference to restore its colour, paint and harmony.
+  - The list is shared and public, like the paint votes: anyone using the site can read it and add to it.
+  - Nicknames are unique (case-insensitive) and limited to 60 characters. The table is capped at 1000 rows.
+  - References cannot be renamed or deleted from the site; do that in the Supabase dashboard.
+  - **Setup:** run `sql/colour_references.sql` once in the Supabase SQL Editor. It creates the `colour_references` table (read-only for the anon key, protected by RLS) and the `save_colour_reference` RPC, which validates every insert. Until it is run, Save and Load show a friendly "not available" message.
 - **Files:**
   - `js/colour-wheel-math.js` (`ColourWheelMath`, pure functions);
   - `js/colour-wheel.js` (`ColourWheel.render(container)`, UI);
+  - `js/supabase-client.js` (`getColourReferences`, `saveColourReference`);
+  - `sql/colour_references.sql`;
   - `data/underpainting.json`.
 - **Dependency:** Culori 4.0.2, loaded from jsDelivr with an SRI hash. ΔE2000 uses Culori's `lab65` mode. If Culori fails to load, the tab shows "Colour engine unavailable" and the rest of the site keeps working.
 

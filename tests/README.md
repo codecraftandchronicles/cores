@@ -28,6 +28,7 @@ tests/
 - XSS payload in paint names is escaped
 - Culori CDN failure shows "Colour engine unavailable"; failed `underpainting.json` hides the card
 - No horizontal overflow at 375 px
+- Saved references (Supabase mocked with `page.route`): Save sends nickname, HEX, harmony and paint code to the `save_colour_reference` RPC; an empty nickname is rejected without a request; a 409 shows "already saved" and keeps the dialog open; Load searches by nickname and restores colour, paint and harmony; nicknames are escaped; a failed list shows "not available"
 
 ### 1. Main Functionality Tests (`cores.spec.js`)
 - Page loading and initial data display

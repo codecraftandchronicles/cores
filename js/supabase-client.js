@@ -1,8 +1,11 @@
 /**
- * Supabase client for Paint Recipes voting.
+ * Supabase client for Paint Recipes voting and saved COLOUR WHEEL references.
  *
  * The anon key below is intentionally public -- safe to expose in client-side
  * code. Access is enforced by Row Level Security (RLS) on the Supabase side.
+ *
+ * Saved colour references use the table and RPC in sql/colour_references.sql
+ * (public read; inserts only through save_colour_reference).
  *
  * Required table (run once in Supabase SQL Editor):
  *
@@ -127,5 +130,43 @@ async function deleteVote(paintCode) {
         })
     });
     if (!response.ok) throw new Error(`deleteVote HTTP ${response.status}`);
+    return true;
+}
+
+// -- Saved colour references (COLOUR WHEEL) ---------------------------------
+
+/**
+ * Lists all saved colour references.
+ * Returns [{ nickname, hex, harmony, paint_code, created_at }].
+ */
+async function getColourReferences() {
+    const url = `${SUPABASE_URL}/rest/v1/colour_references?select=nickname,hex,harmony,paint_code,created_at&order=nickname.asc&limit=1000`;
+    const response = await fetch(url, { headers: _HEADERS });
+    if (!response.ok) throw new Error(`getColourReferences HTTP ${response.status}`);
+    return response.json();
+}
+
+/**
+ * Saves a colour reference via the save_colour_reference RPC, which validates
+ * the payload. Nicknames are unique: a duplicate rejects with error.code 'duplicate'.
+ */
+async function saveColourReference({ nickname, hex, harmony, paintCode = null }) {
+    const url = `${SUPABASE_URL}/rest/v1/rpc/save_colour_reference`;
+    const response = await fetch(url, {
+        method:  'POST',
+        headers: { ..._HEADERS, 'Prefer': 'return=minimal' },
+        body:    JSON.stringify({
+            p_nickname:   nickname,
+            p_hex:        hex,
+            p_harmony:    harmony,
+            p_paint_code: paintCode
+        })
+    });
+    if (!response.ok) {
+        const error = new Error(`saveColourReference HTTP ${response.status}`);
+        error.status = response.status;
+        if (response.status === 409) error.code = 'duplicate';
+        throw error;
+    }
     return true;
 }

@@ -16,6 +16,7 @@ const ColourWheel = (function () {
   const DEFAULT_PAINT_CODE = 'AK11085';
   const DEFAULT_HEX = '#E34234';
   const MAX_OPTIONS = 10;
+  const MAX_NICKNAME = 60;
 
   // SVG wheel geometry
   const VIEW_W = 400, VIEW_H = 300, CX = 200, CY = 150, R_OUT = 112, R_IN = 54, R_LABEL = 124;
@@ -92,8 +93,10 @@ const ColourWheel = (function () {
 
   let root = null;
   let focusIndex = 0;
-  let optionPaints = [];
-  let activeOption = -1;
+  let refCombo = null;
+  let references = null;
+  let referencesStatus = 'idle';
+  let referencesRequest = null;
   let underpaintingPromise = null;
   let underpaintingData = null;
   let underpaintingFailed = false;
@@ -285,6 +288,40 @@ const ColourWheel = (function () {
       complement and other harmonies, matched against the whole catalogue with your own paints first &mdash; ideal for planning a complementary
       underpainting before the final colours.</p>
   </header>
+  <section class="wheel-card wheel-refs" aria-labelledby="wheel-refs-title">
+    <div class="wheel-refs-bar">
+      <h3 id="wheel-refs-title" class="wheel-card-title">Saved references</h3>
+      <div class="wheel-refs-actions">
+        <button type="button" id="wheel-save-btn" class="wheel-btn wheel-btn-primary" aria-haspopup="dialog">Save</button>
+        <button type="button" id="wheel-load-btn" class="wheel-btn" aria-expanded="false" aria-controls="wheel-load-panel">Load</button>
+      </div>
+    </div>
+    <p class="wheel-muted wheel-refs-hint">Save the current colour and harmony under a nickname, then load it again later.</p>
+    <div id="wheel-load-panel" class="wheel-field wheel-combobox" hidden>
+      <label for="wheel-ref-input">Saved reference nickname</label>
+      <input id="wheel-ref-input" class="wheel-input" type="text" role="combobox" aria-autocomplete="list"
+        aria-expanded="false" aria-controls="wheel-ref-listbox" autocomplete="off" spellcheck="false"
+        placeholder="Type to search saved references">
+      <ul id="wheel-ref-listbox" class="wheel-listbox" role="listbox" aria-label="Saved references" hidden></ul>
+    </div>
+    <p id="wheel-refs-status" class="wheel-refs-status" role="status" aria-live="polite"></p>
+  </section>
+  <dialog id="wheel-save-dialog" class="wheel-dialog" aria-labelledby="wheel-save-title">
+    <form id="wheel-save-form" novalidate>
+      <h3 id="wheel-save-title" class="wheel-card-title">Save reference</h3>
+      <p id="wheel-save-summary" class="wheel-save-summary"></p>
+      <div class="wheel-field">
+        <label for="wheel-save-name">Nickname</label>
+        <input id="wheel-save-name" class="wheel-input" type="text" maxlength="${MAX_NICKNAME}" autocomplete="off"
+          spellcheck="false" placeholder="e.g. Blue knight cloak" aria-describedby="wheel-save-error">
+        <p id="wheel-save-error" class="wheel-error" role="alert" hidden></p>
+      </div>
+      <div class="wheel-dialog-actions">
+        <button type="button" id="wheel-save-cancel" class="wheel-btn">Cancel</button>
+        <button type="submit" id="wheel-save-confirm" class="wheel-btn wheel-btn-primary">Save</button>
+      </div>
+    </form>
+  </dialog>
   <div class="wheel-layout">
     <div class="wheel-col">
       <section class="wheel-card" aria-labelledby="wheel-step-colour">
@@ -704,62 +741,340 @@ const ColourWheel = (function () {
       .slice(0, MAX_OPTIONS);
   }
 
-  function openList(query) {
+  /**
+   * Accessible combobox (input + listbox) used by the paint search and the saved
+   * references search. Options are queried inside its own listbox only.
+   */
+  function comboBox({ input, list, combo, idPrefix, getOptions, optionHtml, emptyHtml, onChoose, onBlur, openOnEmpty = false }) {
+    let options = [];
+    let active = -1;
+
+    const emptyItem = html => `<li class="wheel-option-empty" role="option" aria-disabled="true" aria-selected="false">${html}</li>`;
+
+    function open(query) {
+      options = getOptions(query);
+      active = -1;
+      input.removeAttribute('aria-activedescendant');
+      const empty = options.length ? '' : emptyHtml(query);
+      list.innerHTML = empty
+        ? emptyItem(empty)
+        : options.map((item, i) => `
+        <li id="${idPrefix}${i}" class="wheel-option" role="option" aria-selected="false" data-index="${i}">
+          ${optionHtml(item)}
+        </li>`).join('');
+      list.hidden = false;
+      input.setAttribute('aria-expanded', 'true');
+    }
+
+    function close() {
+      list.hidden = true;
+      input.setAttribute('aria-expanded', 'false');
+      input.removeAttribute('aria-activedescendant');
+      active = -1;
+    }
+
+    function highlight(index) {
+      const items = list.querySelectorAll('.wheel-option');
+      if (!items.length) return;
+      active = (index + items.length) % items.length;
+      items.forEach((el, i) => {
+        el.setAttribute('aria-selected', String(i === active));
+        el.classList.toggle('is-active', i === active);
+      });
+      const el = items[active];
+      input.setAttribute('aria-activedescendant', el.id);
+      if (typeof el.scrollIntoView === 'function') el.scrollIntoView({ block: 'nearest' });
+    }
+
+    function choose(index) {
+      const item = options[index];
+      if (!item) return;
+      close();
+      onChoose(item);
+    }
+
+    function refresh() {
+      if (input.value.trim() || openOnEmpty) open(input.value);
+      else close();
+    }
+
+    input.addEventListener('input', refresh);
+    input.addEventListener('focus', () => input.select());
+    input.addEventListener('keydown', e => {
+      const isOpen = !list.hidden;
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault();
+        if (!isOpen) open(input.value);
+        highlight(active + (e.key === 'ArrowDown' ? 1 : -1));
+      } else if (e.key === 'Enter') {
+        if (!isOpen) return;
+        e.preventDefault();
+        if (active >= 0) choose(active);
+        else if (options.length === 1) choose(0);
+      } else if (e.key === 'Escape' && isOpen) {
+        e.preventDefault();
+        close();
+      }
+    });
+    combo.addEventListener('focusout', () => {
+      setTimeout(() => {
+        if (!root || combo.contains(document.activeElement)) return;
+        close();
+        if (onBlur) onBlur();
+      }, 120);
+    });
+    list.addEventListener('mousedown', e => e.preventDefault());
+    list.addEventListener('click', e => {
+      const option = e.target.closest('.wheel-option');
+      if (option) choose(Number(option.dataset.index));
+    });
+
+    return { open, close, refresh, isOpen: () => !list.hidden };
+  }
+
+  function bindPaintCombo() {
     const input = $('#wheel-paint-input');
     const list = $('#wheel-paint-listbox');
-    if (!input || !list) return;
-    optionPaints = searchPaints(query);
-    activeOption = -1;
-    input.removeAttribute('aria-activedescendant');
-
-    if (!getPaints().length) {
-      list.innerHTML = '<li class="wheel-option-empty" role="option" aria-disabled="true" aria-selected="false">Paint catalogue is still loading&hellip;</li>';
-    } else if (!optionPaints.length) {
-      list.innerHTML = `<li class="wheel-option-empty" role="option" aria-disabled="true" aria-selected="false">No paint matches &ldquo;${esc(query)}&rdquo;</li>`;
-    } else {
-      list.innerHTML = optionPaints.map((p, i) => `
-        <li id="wheel-opt-${i}" class="wheel-option" role="option" aria-selected="false" data-index="${i}">
+    comboBox({
+      input,
+      list,
+      combo: input.closest('.wheel-combobox'),
+      idPrefix: 'wheel-opt-',
+      getOptions: searchPaints,
+      optionHtml: p => `
           ${chip(p.Hex)}
           <span class="wheel-option-text">
             <span class="wheel-option-name">${esc(displayName(p))}</span>
             <span class="wheel-option-meta">${esc(p.Code)} &middot; ${M.normaliseHex(p.Hex)} &middot; ${M.isOwned(p) ? 'owned' : 'not owned'}</span>
-          </span>
-        </li>`).join('');
-    }
-    list.hidden = false;
-    input.setAttribute('aria-expanded', 'true');
-  }
-
-  function closeList() {
-    const input = $('#wheel-paint-input');
-    const list = $('#wheel-paint-listbox');
-    if (list) list.hidden = true;
-    if (input) {
-      input.setAttribute('aria-expanded', 'false');
-      input.removeAttribute('aria-activedescendant');
-    }
-    activeOption = -1;
-  }
-
-  function highlightOption(index) {
-    const input = $('#wheel-paint-input');
-    const options = root.querySelectorAll('.wheel-option');
-    if (!options.length) return;
-    activeOption = (index + options.length) % options.length;
-    options.forEach((el, i) => {
-      el.setAttribute('aria-selected', String(i === activeOption));
-      el.classList.toggle('is-active', i === activeOption);
+          </span>`,
+      emptyHtml: query => (getPaints().length
+        ? `No paint matches &ldquo;${esc(query)}&rdquo;`
+        : 'Paint catalogue is still loading&hellip;'),
+      onChoose: paint => setColour(M.normaliseHex(paint.Hex), paint, 'paint'),
+      onBlur: () => { input.value = state.paint ? displayName(state.paint) : ''; }
     });
-    const active = options[activeOption];
-    input.setAttribute('aria-activedescendant', active.id);
-    if (typeof active.scrollIntoView === 'function') active.scrollIntoView({ block: 'nearest' });
   }
 
-  function choosePaint(index) {
-    const paint = optionPaints[index];
-    if (!paint) return;
-    closeList();
-    setColour(M.normaliseHex(paint.Hex), paint, 'paint');
+  // ---------- saved references ----------
+
+  function harmonyLabel(id) {
+    const def = M.getHarmony(id);
+    return def ? def.label : id;
+  }
+
+  function setRefsStatus(text) {
+    const el = $('#wheel-refs-status');
+    if (el) el.textContent = text;
+  }
+
+  function referencesAvailable() {
+    return typeof getColourReferences === 'function' && typeof saveColourReference === 'function';
+  }
+
+  /** Fetches the saved references once; later calls reuse the cached list. */
+  function fetchReferences() {
+    if (references) return Promise.resolve(references);
+    if (referencesRequest) return referencesRequest;
+    if (!referencesAvailable()) {
+      referencesStatus = 'error';
+      return Promise.resolve(null);
+    }
+    referencesStatus = 'loading';
+    referencesRequest = getColourReferences()
+      .then(rows => {
+        references = (Array.isArray(rows) ? rows : [])
+          .map(r => ({ ...r, hex: M.normaliseHex(r.hex) }))
+          .filter(r => r.hex && typeof r.nickname === 'string' && r.nickname.trim());
+        referencesStatus = 'ready';
+        return references;
+      })
+      .catch(() => {
+        referencesStatus = 'error';
+        return null;
+      })
+      .finally(() => { referencesRequest = null; });
+    return referencesRequest;
+  }
+
+  function referencePaint(ref) {
+    if (!ref.paint_code) return null;
+    const paint = paintByCode(ref.paint_code);
+    return paint && M.normaliseHex(paint.Hex) === ref.hex ? paint : null;
+  }
+
+  function searchReferences(query) {
+    if (!references) return [];
+    const tokens = query.toLowerCase().split(/\s+/).filter(Boolean);
+    return references
+      .filter(r => {
+        const paint = referencePaint(r);
+        const haystack = `${r.nickname} ${r.hex} ${harmonyLabel(r.harmony)} ${r.paint_code || ''} ${paint ? displayName(paint) : ''}`.toLowerCase();
+        return tokens.every(t => haystack.includes(t));
+      })
+      .slice(0, MAX_OPTIONS);
+  }
+
+  function referenceEmptyHtml(query) {
+    if (referencesStatus === 'loading') return 'Loading saved references&hellip;';
+    if (referencesStatus === 'error') return 'Saved references are not available right now.';
+    if (!references || !references.length) return 'No references saved yet.';
+    return `No saved reference matches &ldquo;${esc(query)}&rdquo;`;
+  }
+
+  function applyReference(ref) {
+    const radio = M.getHarmony(ref.harmony)
+      ? root.querySelector(`input[name="wheel-harmony"][value="${ref.harmony}"]`)
+      : null;
+    if (radio) {
+      state.harmony = ref.harmony;
+      radio.checked = true;
+    }
+    setColour(ref.hex, referencePaint(ref), 'reference');
+    const input = $('#wheel-ref-input');
+    if (input) input.value = '';
+    toggleLoadPanel(false);
+    setRefsStatus(`Loaded \u201c${ref.nickname}\u201d.`);
+  }
+
+  function bindReferenceCombo() {
+    const input = $('#wheel-ref-input');
+    const list = $('#wheel-ref-listbox');
+    refCombo = comboBox({
+      input,
+      list,
+      combo: input.closest('.wheel-combobox'),
+      idPrefix: 'wheel-ref-opt-',
+      getOptions: searchReferences,
+      optionHtml: r => {
+        const paint = referencePaint(r);
+        return `
+          ${chip(r.hex)}
+          <span class="wheel-option-text">
+            <span class="wheel-option-name">${esc(r.nickname)}</span>
+            <span class="wheel-option-meta">${r.hex} &middot; ${esc(harmonyLabel(r.harmony))}${paint ? ` &middot; ${esc(displayName(paint))}` : ''}</span>
+          </span>`;
+      },
+      emptyHtml: referenceEmptyHtml,
+      onChoose: applyReference,
+      openOnEmpty: true
+    });
+  }
+
+  function toggleLoadPanel(show) {
+    const panel = $('#wheel-load-panel');
+    const button = $('#wheel-load-btn');
+    if (!panel || !button) return;
+    panel.hidden = !show;
+    button.setAttribute('aria-expanded', String(show));
+    if (!show) {
+      if (refCombo) refCombo.close();
+      return;
+    }
+    const input = $('#wheel-ref-input');
+    const request = fetchReferences();
+    input.focus();
+    refCombo.open(input.value);
+    request.then(() => {
+      if (root && !panel.hidden) refCombo.open(input.value);
+    });
+  }
+
+  function showSaveError(message) {
+    const error = $('#wheel-save-error');
+    const input = $('#wheel-save-name');
+    if (!error || !input) return;
+    error.textContent = message || '';
+    error.hidden = !message;
+    if (message) input.setAttribute('aria-invalid', 'true');
+    else input.removeAttribute('aria-invalid');
+  }
+
+  function openSaveDialog() {
+    const dialog = $('#wheel-save-dialog');
+    if (!dialog) return;
+    const harmony = M.getHarmony(state.harmony) || M.HARMONIES[0];
+    $('#wheel-save-summary').innerHTML = `${chip(state.hex)}
+      <span><strong>${state.hex}</strong> &middot; ${esc(harmony.label)}${state.paint ? ` &middot; ${esc(displayName(state.paint))}` : ''}</span>`;
+    const input = $('#wheel-save-name');
+    input.value = '';
+    showSaveError('');
+    const confirm = $('#wheel-save-confirm');
+    confirm.disabled = false;
+    confirm.textContent = 'Save';
+    if (typeof dialog.showModal === 'function') dialog.showModal();
+    else dialog.setAttribute('open', '');
+    input.focus();
+    fetchReferences();
+  }
+
+  function closeSaveDialog() {
+    const dialog = $('#wheel-save-dialog');
+    if (!dialog) return;
+    if (typeof dialog.close === 'function') dialog.close();
+    else dialog.removeAttribute('open');
+  }
+
+  async function submitSave() {
+    const input = $('#wheel-save-name');
+    const confirm = $('#wheel-save-confirm');
+    const nickname = input.value.replace(/\s+/g, ' ').trim();
+    if (!nickname) {
+      showSaveError('Enter a nickname.');
+      input.focus();
+      return;
+    }
+    const duplicate = `\u201c${nickname}\u201d is already saved. Choose another nickname.`;
+    if (references && references.some(r => r.nickname.toLowerCase() === nickname.toLowerCase())) {
+      showSaveError(duplicate);
+      input.focus();
+      return;
+    }
+    if (!referencesAvailable()) {
+      showSaveError('Saved references are not available right now.');
+      return;
+    }
+
+    const harmony = (M.getHarmony(state.harmony) || M.HARMONIES[0]).id;
+    const paintCode = state.paint && state.paint.Code && M.normaliseHex(state.paint.Hex) === state.hex
+      ? String(state.paint.Code)
+      : null;
+    showSaveError('');
+    confirm.disabled = true;
+    confirm.textContent = 'Saving\u2026';
+    try {
+      await saveColourReference({ nickname, hex: state.hex, harmony, paintCode });
+      references = null;
+      referencesStatus = 'idle';
+      closeSaveDialog();
+      setRefsStatus(`Saved \u201c${nickname}\u201d.`);
+    } catch (err) {
+      showSaveError(err && err.code === 'duplicate'
+        ? duplicate
+        : 'Could not save. Check your connection and try again.');
+      input.focus();
+    } finally {
+      confirm.disabled = false;
+      confirm.textContent = 'Save';
+    }
+  }
+
+  function bindReferenceEvents() {
+    bindReferenceCombo();
+    $('#wheel-save-btn').addEventListener('click', openSaveDialog);
+    $('#wheel-load-btn').addEventListener('click', () => toggleLoadPanel($('#wheel-load-panel').hidden));
+    $('#wheel-save-cancel').addEventListener('click', closeSaveDialog);
+    $('#wheel-save-form').addEventListener('submit', e => {
+      e.preventDefault();
+      submitSave();
+    });
+    $('#wheel-save-name').addEventListener('input', () => showSaveError(''));
+    $('#wheel-load-panel').addEventListener('keydown', e => {
+      if (e.key === 'Escape' && !refCombo.isOpen()) {
+        e.preventDefault();
+        toggleLoadPanel(false);
+        $('#wheel-load-btn').focus();
+      }
+    });
   }
 
   function setHexError(show) {
@@ -775,49 +1090,8 @@ const ColourWheel = (function () {
   // ---------- events ----------
 
   function bindEvents() {
-    const input = $('#wheel-paint-input');
-    const list = $('#wheel-paint-listbox');
-    const combo = $('.wheel-combobox');
-
-    input.addEventListener('input', () => {
-      if (input.value.trim()) openList(input.value);
-      else closeList();
-    });
-    input.addEventListener('focus', () => input.select());
-    input.addEventListener('keydown', e => {
-      const open = !list.hidden;
-      if (e.key === 'ArrowDown') {
-        e.preventDefault();
-        if (!open) openList(input.value);
-        highlightOption(activeOption + 1);
-      } else if (e.key === 'ArrowUp') {
-        e.preventDefault();
-        if (!open) openList(input.value);
-        highlightOption(activeOption - 1);
-      } else if (e.key === 'Enter') {
-        if (!open) return;
-        e.preventDefault();
-        if (activeOption >= 0) choosePaint(activeOption);
-        else if (optionPaints.length === 1) choosePaint(0);
-      } else if (e.key === 'Escape') {
-        if (open) {
-          e.preventDefault();
-          closeList();
-        }
-      }
-    });
-    combo.addEventListener('focusout', () => {
-      setTimeout(() => {
-        if (!root || combo.contains(document.activeElement)) return;
-        closeList();
-        input.value = state.paint ? displayName(state.paint) : '';
-      }, 120);
-    });
-    list.addEventListener('mousedown', e => e.preventDefault());
-    list.addEventListener('click', e => {
-      const option = e.target.closest('.wheel-option');
-      if (option) choosePaint(Number(option.dataset.index));
-    });
+    bindPaintCombo();
+    bindReferenceEvents();
 
     const hexInput = $('#wheel-hex-input');
     const applyHex = () => {

@@ -407,3 +407,122 @@ test.describe('Colour wheel UI', () => {
     expect(overflow).toBeLessThanOrEqual(0);
   });
 });
+
+const CORS = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+  'Access-Control-Allow-Headers': '*'
+};
+
+/**
+ * Mocks the Supabase saved-references endpoints.
+ * Returns the parsed bodies of the save requests that reached the server.
+ */
+async function mockReferences(page, { list = [], listStatus = 200, saveStatus = 204 } = {}) {
+  const saves = [];
+  await page.route('**/rest/v1/rpc/save_colour_reference', async route => {
+    const request = route.request();
+    if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: CORS });
+    saves.push(request.postDataJSON());
+    return route.fulfill({ status: saveStatus, headers: CORS, body: saveStatus === 409 ? '{"code":"23505"}' : '' });
+  });
+  await page.route('**/rest/v1/colour_references*', async route => {
+    if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers: CORS });
+    if (listStatus !== 200) return route.fulfill({ status: listStatus, headers: CORS, body: '{}' });
+    return route.fulfill({ status: 200, headers: CORS, json: list });
+  });
+  return saves;
+}
+
+test.describe('Colour wheel saved references', () => {
+  async function openSaveDialog(page) {
+    await page.locator('#wheel-save-btn').click();
+    await expect(page.locator('#wheel-save-dialog')).toBeVisible();
+    await expect(page.locator('#wheel-save-name')).toBeFocused();
+  }
+
+  test('saves the current colour and harmony under a nickname', async ({ page }) => {
+    const saves = await mockReferences(page);
+    await openWheel(page);
+    await page.locator('#wheel-hex-input').fill('#3153DD');
+    await page.locator('input[name="wheel-harmony"][value="triadic"]').check();
+
+    await openSaveDialog(page);
+    await expect(page.locator('#wheel-save-summary')).toContainText('#3153DD');
+    await expect(page.locator('#wheel-save-summary')).toContainText('Triadic');
+    await page.locator('#wheel-save-name').fill('  Blue   knight ');
+    await page.locator('#wheel-save-confirm').click();
+
+    await expect(page.locator('#wheel-save-dialog')).toBeHidden();
+    await expect(page.locator('#wheel-refs-status')).toHaveText('Saved \u201cBlue knight\u201d.');
+    expect(saves).toEqual([{ p_nickname: 'Blue knight', p_hex: '#3153DD', p_harmony: 'triadic', p_paint_code: null }]);
+  });
+
+  test('keeps the dialog open when the nickname is empty or already taken', async ({ page }) => {
+    const saves = await mockReferences(page, { saveStatus: 409 });
+    await openWheel(page);
+    await openSaveDialog(page);
+    await expect(page.locator('#wheel-save-summary')).toContainText('AK Cadmium Red');
+
+    await page.locator('#wheel-save-confirm').click();
+    await expect(page.locator('#wheel-save-error')).toHaveText('Enter a nickname.');
+    await expect(page.locator('#wheel-save-name')).toHaveAttribute('aria-invalid', 'true');
+    expect(saves).toEqual([]);
+
+    await page.locator('#wheel-save-name').fill('Red cloak');
+    await page.locator('#wheel-save-name').press('Enter');
+    await expect(page.locator('#wheel-save-error')).toHaveText('\u201cRed cloak\u201d is already saved. Choose another nickname.');
+    await expect(page.locator('#wheel-save-dialog')).toBeVisible();
+    expect(saves).toEqual([{ p_nickname: 'Red cloak', p_hex: '#E34234', p_harmony: 'complementary', p_paint_code: 'AK11085' }]);
+
+    await page.locator('#wheel-save-cancel').click();
+    await expect(page.locator('#wheel-save-dialog')).toBeHidden();
+    await expect(page.locator('#wheel-refs-status')).toHaveText('');
+  });
+
+  test('loads a saved reference by typing its nickname', async ({ page }) => {
+    await mockReferences(page, {
+      list: [
+        { nickname: 'Blue knight', hex: '#3153DD', harmony: 'triadic', paint_code: null },
+        { nickname: 'Burnt leather', hex: '#7E3517', harmony: 'split', paint_code: 'AK11097' },
+        { nickname: '<img src=x onerror="window.__refXss=1">', hex: '#00FF00', harmony: 'square', paint_code: null }
+      ]
+    });
+    await openWheel(page);
+    await expect(page.locator('#wheel-load-panel')).toBeHidden();
+
+    await page.locator('#wheel-load-btn').click();
+    await expect(page.locator('#wheel-load-btn')).toHaveAttribute('aria-expanded', 'true');
+    const input = page.locator('#wheel-ref-input');
+    const list = page.locator('#wheel-ref-listbox');
+    await expect(input).toBeFocused();
+    await expect(list.locator('.wheel-option')).toHaveCount(3);
+    expect(await list.locator('img').count()).toBe(0);
+    expect(await page.evaluate(() => window['__refXss'])).toBeUndefined();
+
+    await input.fill('zzz');
+    await expect(list).toContainText('No saved reference matches \u201czzz\u201d');
+
+    await input.fill('burnt');
+    await expect(list.locator('.wheel-option')).toHaveCount(1);
+    await expect(list).toContainText('Split complementary');
+    await input.press('ArrowDown');
+    await input.press('Enter');
+
+    await expect(page.locator('#wheel-load-panel')).toBeHidden();
+    await expect(page.locator('#wheel-refs-status')).toHaveText('Loaded \u201cBurnt leather\u201d.');
+    await expect(page.locator('#wheel-selected-hex')).toHaveText('#7E3517');
+    await expect(page.locator('#wheel-paint-input')).toHaveValue('AK Burnt Red');
+    await expect(page.locator('input[name="wheel-harmony"][value="split"]')).toBeChecked();
+    await expect(page.locator('#wheel-harmony-title')).toHaveText('Split complementary');
+    await expect(page.locator('.wheel-swatch-card')).toHaveCount(3);
+    await expect(page.locator('#wheel-paint-listbox')).toBeHidden();
+  });
+
+  test('explains when saved references cannot be loaded', async ({ page }) => {
+    await mockReferences(page, { listStatus: 404 });
+    await openWheel(page);
+    await page.locator('#wheel-load-btn').click();
+    await expect(page.locator('#wheel-ref-listbox')).toContainText('Saved references are not available right now.');
+  });
+});
