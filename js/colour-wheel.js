@@ -1,8 +1,9 @@
 /**
  * COLOUR WHEEL tab — painter's (RYB) colour wheel.
  *
- * Pick one of your paints (or a HEX / picker / wheel hue) to see its RYB complement and
- * other harmonies, each matched to the closest paint you own, plus a value (B&W) check and
+ * Pick a catalogue paint (or a HEX / picker / wheel hue) to see its RYB complement and
+ * other harmonies, each matched to the closest catalogue paint (a close paint from the
+ * author's kit — `Owned` in colours.json — wins), plus a value (B&W) check and
  * an underpainting suggestion from data/underpainting.json.
  *
  * Depends on ColourWheelMath, Culori (CDN) and app.js globals (DataService, escapeHtml, isValidUrl).
@@ -17,6 +18,8 @@ const ColourWheel = (function () {
   const DEFAULT_HEX = '#E34234';
   const MAX_OPTIONS = 10;
   const MAX_NICKNAME = 60;
+  const OWNED_LABEL = 'Author\u2019s kit';
+  const OWNED_TITLE = 'The author of this guide owns this paint';
 
   // SVG wheel geometry
   const VIEW_W = 400, VIEW_H = 300, CX = 200, CY = 150, R_OUT = 112, R_IN = 54, R_LABEL = 124;
@@ -152,10 +155,11 @@ const ColourWheel = (function () {
     return colour ? `<span class="wheel-chip ${extraClass}" style="background:${colour}" aria-hidden="true"></span>` : '';
   }
 
+  // Visitors don't own the catalogue, so only the author's own paints get a tag.
   function ownedTag(paint) {
     return M.isOwned(paint)
-      ? '<span class="wheel-tag wheel-tag-owned">Owned</span>'
-      : '<span class="wheel-tag wheel-tag-missing">Not owned</span>';
+      ? `<span class="wheel-tag wheel-tag-owned" title="${OWNED_TITLE}">${OWNED_LABEL}</span>`
+      : '';
   }
 
   // ---------- state ----------
@@ -284,8 +288,8 @@ const ColourWheel = (function () {
 <section class="wheel-tab" aria-labelledby="wheel-title">
   <header class="wheel-header">
     <h2 id="wheel-title" class="wheel-title">Colour Wheel</h2>
-    <p class="wheel-intro">Painter's colour wheel (RYB: red, yellow, blue). Choose one of your paints to find its
-      complement and other harmonies, matched against the whole catalogue with your own paints first &mdash; ideal for planning a complementary
+    <p class="wheel-intro">Painter's colour wheel (RYB: red, yellow, blue). Choose a paint to find its
+      complement and other harmonies, matched against the whole catalogue &mdash; ideal for planning a complementary
       underpainting before the final colours.</p>
   </header>
   <section class="wheel-card wheel-refs" aria-labelledby="wheel-refs-title">
@@ -369,7 +373,7 @@ const ColourWheel = (function () {
       <section id="wheel-harmony-info" class="wheel-card wheel-harmony-info" aria-live="polite" aria-atomic="true"></section>
       <section class="wheel-card" aria-labelledby="wheel-paints-title">
         <h3 id="wheel-paints-title" class="wheel-card-title">3. Matching paints</h3>
-        <p class="wheel-muted wheel-paints-hint">Searches the whole catalogue. If you own the same or a close paint, yours is shown.</p>
+        <p class="wheel-muted wheel-paints-hint">Searches the whole catalogue. When a paint tagged <span class="wheel-tag wheel-tag-owned">${OWNED_LABEL}</span> (one the author owns) is the same or close, it is shown first.</p>
         <div id="wheel-swatches"></div>
       </section>
       <section class="wheel-card" aria-labelledby="wheel-value-title">
@@ -477,11 +481,11 @@ const ColourWheel = (function () {
     let body;
 
     if (item.selected) {
-      right = `<figure class="wheel-swatch-fig">${chip(item.target, 'wheel-swatch')}<figcaption>Your paint</figcaption></figure>`;
+      right = `<figure class="wheel-swatch-fig">${chip(item.target, 'wheel-swatch')}<figcaption>Selected</figcaption></figure>`;
       body = `<p class="wheel-match-name">${esc(displayName(state.paint))} ${ownedTag(state.paint)}</p>
         <p class="wheel-match-meta">Selected paint</p>`;
     } else if (item.match) {
-      right = `<figure class="wheel-swatch-fig">${chip(item.match.hex, 'wheel-swatch')}<figcaption>${M.isOwned(item.match.paint) ? 'Your paint' : 'Catalogue'}</figcaption></figure>`;
+      right = `<figure class="wheel-swatch-fig">${chip(item.match.hex, 'wheel-swatch')}<figcaption>Matched paint</figcaption></figure>`;
       body = `<div class="wheel-match">${matchLine(item.match)}</div>`;
       if (item.alt) {
         const diff = item.alt.hueDiff === null ? '' : `, ${Math.round(item.alt.hueDiff)}&deg;`;
@@ -515,7 +519,7 @@ const ColourWheel = (function () {
       el.innerHTML = note('Neutral colours have no hue harmony. Try <strong>Monochromatic</strong>, or choose a warmer or cooler shadow.');
       return;
     }
-    const empty = getPaints().length === 0 ? note('Your paint catalogue is still loading&hellip;') : '';
+    const empty = getPaints().length === 0 ? note('The paint catalogue is still loading&hellip;') : '';
     el.innerHTML = `${empty}<ul class="wheel-swatch-list">${plan.items.map(item => swatchCard(item, plan)).join('')}</ul>`;
   }
 
@@ -541,7 +545,7 @@ const ColourWheel = (function () {
         ? note(`Similar value to the base: ${esc(similar.map(i => i.role).join(', '))}. They won\u2019t read apart at a distance &mdash; make one lighter or darker.`, 'warning')
         : note('Good value contrast with the base.', 'ok');
     }
-    el.innerHTML = `<p class="wheel-muted">Greys with the same value as each colour shown (your paint when matched, otherwise the reference).</p>
+    el.innerHTML = `<p class="wheel-muted">Greys with the same value as each colour shown (the matched paint when there is one, otherwise the reference).</p>
       <ul class="wheel-value-row">${cells}</ul>${verdict}`;
   }
 
@@ -577,10 +581,7 @@ const ColourWheel = (function () {
     return `<span class="wheel-paint-chips">${codes.map(code => {
       const p = paintByCode(code);
       if (!p) return `<span class="wheel-paint-chip">${esc(code)}</span>`;
-      const mark = M.isOwned(p)
-        ? '<span class="wheel-owned-mark" aria-hidden="true">&#10004;</span><span class="wheel-sr-only">(owned)</span>'
-        : '<span class="wheel-muted">(not owned)</span>';
-      return `<span class="wheel-paint-chip">${chip(p.Hex)}${esc(displayName(p))} ${mark}</span>`;
+      return `<span class="wheel-paint-chip">${chip(p.Hex)}${esc(displayName(p))} ${ownedTag(p)}</span>`;
     }).join('')}</span>`;
   }
 
@@ -601,7 +602,7 @@ const ColourWheel = (function () {
         <p class="wheel-under-family"><strong>${esc(entry.family)}</strong>
           <span class="wheel-badge wheel-badge-${evidence}">${EVIDENCE_LABELS[evidence]}</span></p>
         <dl class="wheel-under-list">
-          ${row('Your paints for the final colour', '', entry.finalPaints)}
+          ${row('Paints for the final colour', '', entry.finalPaints)}
           ${row('Light base (highlights)', entry.lightBase, entry.lightBasePaints)}
           ${comp ? `<div><dt>Complement (RYB hue guide)</dt><dd>${chip(comp)} <code>${comp}</code> ${esc(sectorLabel(M.sectorOf(comp)))}</dd></div>` : ''}
           ${row('Shadow / underpainting', entry.shadow, entry.shadowPaints)}
@@ -845,7 +846,7 @@ const ColourWheel = (function () {
           ${chip(p.Hex)}
           <span class="wheel-option-text">
             <span class="wheel-option-name">${esc(displayName(p))}</span>
-            <span class="wheel-option-meta">${esc(p.Code)} &middot; ${M.normaliseHex(p.Hex)} &middot; ${M.isOwned(p) ? 'owned' : 'not owned'}</span>
+            <span class="wheel-option-meta">${esc(p.Code)} &middot; ${M.normaliseHex(p.Hex)}${M.isOwned(p) ? ` &middot; ${OWNED_LABEL}` : ''}</span>
           </span>`,
       emptyHtml: query => (getPaints().length
         ? `No paint matches &ldquo;${esc(query)}&rdquo;`

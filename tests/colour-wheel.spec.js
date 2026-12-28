@@ -2,6 +2,7 @@
 import { test, expect } from '@playwright/test';
 
 const CULORI_URL = '**/npm/culori@4.0.2/bundled/culori.min.js';
+const OWNED_LABEL = 'Author\u2019s kit';
 
 /** Opens the COLOUR WHEEL tab and waits until the catalogue-backed default paint is shown. */
 async function openWheel(page) {
@@ -190,7 +191,7 @@ test.describe('Colour wheel maths (RYB)', () => {
 });
 
 test.describe('Colour wheel UI', () => {
-  test('burnt red shows its complement with the closest owned paint', async ({ page }) => {
+  test('burnt red shows its complement with the closest paint from the author\'s kit', async ({ page }) => {
     await openWheel(page);
     await choosePaint(page, 'burnt red ak');
 
@@ -202,7 +203,8 @@ test.describe('Colour wheel UI', () => {
     await expect(complement).toContainText('Complement');
     await expect(complement).toContainText('#176D7E');
     await expect(complement).toContainText('AK Light Prussian Blue');
-    await expect(complement).toContainText('Owned');
+    await expect(complement.locator('.wheel-tag-owned')).toHaveText(OWNED_LABEL);
+    await expect(complement).not.toContainText('Owned');
 
     await expect(page.locator('#wheel-underpainting')).toContainText('Brown / leather');
     await expect(page.locator('#wheel-underpainting .wheel-badge-test').first()).toHaveText('Test it');
@@ -226,7 +228,7 @@ test.describe('Colour wheel UI', () => {
     await expect(page.locator('#wheel-selected-hex')).toHaveText('#7E3517');
   });
 
-  test('always searches the whole catalogue and shows the closest paint you do not own', async ({ page }) => {
+  test('always searches the whole catalogue and shows the closest paint outside the author\'s kit untagged', async ({ page }) => {
     await mockColours(page, data => {
       data.colours.forEach(c => { c.Owned = c.Code === 'AK11097' ? 'True' : 'False'; });
       return data;
@@ -237,11 +239,12 @@ test.describe('Colour wheel UI', () => {
 
     const complement = page.locator('.wheel-swatch-card').nth(1);
     await expect(complement).toContainText('AK Light Prussian Blue');
-    await expect(complement).toContainText('Not owned');
-    await expect(complement).toContainText('Catalogue');
+    await expect(complement).toContainText('Matched paint');
+    await expect(complement.locator('.wheel-tag')).toHaveCount(0);
+    await expect(complement).not.toContainText(/owned/i);
   });
 
-  test('prefers a close paint you own over a closer catalogue paint', async ({ page }) => {
+  test('prefers a close paint from the author\'s kit over a closer catalogue paint', async ({ page }) => {
     await mockColours(page, data => {
       data.colours.push({ 'Base Colour': 'EXACT TEAL', Code: 'TEST-01', Manufacturer: 'Test', Hex: '#176D7E', Owned: 'False', Phase: 'Base' });
       return data;
@@ -251,9 +254,9 @@ test.describe('Colour wheel UI', () => {
 
     const complement = page.locator('.wheel-swatch-card').nth(1);
     await expect(complement.locator('.wheel-match-name')).toContainText('AK Light Prussian Blue');
-    await expect(complement.locator('.wheel-match-name')).toContainText('Owned');
+    await expect(complement.locator('.wheel-match-name')).toContainText(OWNED_LABEL);
     await expect(complement.locator('.wheel-match-alt')).toContainText('Closest in the catalogue: Test Exact Teal (TEST-01, 0°)');
-    await expect(complement.locator('.wheel-match-alt')).toContainText('Not owned');
+    await expect(complement.locator('.wheel-match-alt .wheel-tag')).toHaveCount(0);
   });
 
   test('falls back to the RYB reference when nothing in the catalogue is close', async ({ page }) => {
@@ -313,7 +316,7 @@ test.describe('Colour wheel UI', () => {
     await expect(hex).toHaveAttribute('aria-invalid', 'true');
   });
 
-  test('mixing card shows a brown as blue, then red, then yellow with your paints', async ({ page }) => {
+  test('mixing card shows a brown as blue, then red, then yellow with catalogue paints', async ({ page }) => {
     await openWheel(page);
     await page.locator('#wheel-hex-input').fill('#7F6244');
 
